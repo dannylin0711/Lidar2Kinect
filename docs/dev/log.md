@@ -52,8 +52,10 @@ from. **No change to behaviour, to the protocol or to the golden packets.**
 - `docs/reference/games/dancearound.md` §9 (new): what to check in a run with the app (the
   checklist that was in `ios/CLAUDE.md`). A comment in `l2k_map.c` pointed to the play area as
   docs/01 §8; it is §7.
-- **Not verified:** `make -C shared test` and `swift test` on macOS with this branch's `shared/`
-  (comment-only change; please run them after the merge).
+- **After merging both sides (main 7b44ee4):** on the Mac, `make -C shared test` 1470 checks,
+  0 failed (ASan and UBSan builds); `swift test` 26 tests, 2 skipped, 0 failures; the iOS build
+  succeeds. On Windows, x86 and x64 ctest 4/4, no warnings; every relative link in the docs
+  resolves.
 
 ## 2026-11-26 (3) — vp4u takes kind 5, rate 60, BODY (Windows side)
 
