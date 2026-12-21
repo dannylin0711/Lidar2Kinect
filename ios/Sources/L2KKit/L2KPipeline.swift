@@ -5,49 +5,39 @@ import Foundation
 import L2KShared
 import simd
 
-/// One frame of the virtual Kinect.
 public struct L2KFrame {
-    /// The skeleton frame (always present).
     public var skeleton: l2k_skeleton_frame
-    /// 320x240 depth + player index, NUI packing; nil when not requested.
+    /// 320×240 depth + player index, NUI packing; nil when not requested.
     public var depth: [UInt16]?
-    /// 640x480 colour image registered to `depth` (extent 0,0,640,480); nil when not requested or the source has no camera image.
+    /// 640×480, registered to `depth`; nil when not requested or the source has no image.
     public var color: CIImage?
-    /// Device roll in quarter turns used for this frame.
+    /// Device roll in quarter turns.
     public var quadrant: Int32
-    /// For a local preview only: what the depth sensor reports, seen through the virtual Kinect camera, before the
-    /// Kinect range limits and the players-only setting are applied. nil when not requested or the source has no depth map.
+    /// Local preview only: the raw depth map before the range limits and players-only; nil unless asked for.
     public var depthPreview: L2KDepthPreview?
-    /// For a local preview only: the camera image through a virtual camera `colorPreviewZoom` times wider than the
-    /// Kinect's (640x480; the Kinect's own image is its central 1/zoom). nil unless a zoom above 1 was requested.
+    /// Local preview only: a picture `colorPreviewZoom` times wider than the Kinect's; nil unless zoom > 1.
     public var colorPreview: CIImage?
     public var colorPreviewZoom: Float = 1
-    /// Where the first body really stands: its level distance from the sensor in metres, before any play-area fit.
+    /// Level distance of the first body from the sensor (metres), before any play-area fit.
     public var realDistance: Float?
-    /// The skeletons as the camera sees them, before the play-area fit or the normalising moved them: draw these
-    /// over the camera picture. Equal to `skeleton` when neither is on.
+    /// The skeletons as the camera sees them, before the fit or the normalising (to draw over the picture).
     public var pictureSkeleton: l2k_skeleton_frame?
-    /// The part of the camera picture `depth` and `color` show (see `L2KGameView`): the Kinect's own view unless the
-    /// skeleton was moved by the play-area fit or the normalising.
     public var gameView = L2KGameView.identity
-    /// The frame was (also) made for the local consumer: it carries the local-only images that were asked for.
-    /// Frames in between, made only to be sent, do not - a preview must not show them.
+    /// Carries the local-only images; frames made only to be sent do not, and a preview must skip them.
     public var forLocal = false
-    /// The same frame as 30-joint bodies (Kinect v2's joints and five face points, `l2k_mapper_body_frame`): what a
-    /// receiver asking for `L2K.streamBody` gets. Same slots, ids and positions as `skeleton`.
+    /// The same frame as 30-joint bodies: same slots, ids and positions as `skeleton`.
     public var body = l2k_body_frame()
 }
 
-/// The raw depth map resampled to the virtual Kinect image (320x240).
+/// The raw depth map resampled to the virtual Kinect image (320×240).
 public struct L2KDepthPreview {
-    /// Metres along the optical axis; 0 = the sensor reports nothing there.
+    /// Metres along the optical axis; 0 = no reading.
     public var metres: [Float]
-    /// Nonzero where the person mask says "person". Empty when the source has no mask.
+    /// Nonzero on the person mask; empty without a mask.
     public var person: [UInt8]
 }
 
 public final class L2KPipeline {
-    /// Shared Core Image context (GPU). Also used for the JPEG encoding and previews.
     public let ciContext = CIContext(options: [.cacheIntermediates: false])
     private let colorSpace = CGColorSpace(name: CGColorSpace.sRGB)!
     private var mapper = l2k_mapper()
@@ -57,8 +47,7 @@ public final class L2KPipeline {
     private var wantedKeepIdentity = true
     private var wantedFitPlayArea = false
 
-    /// Slide a player who stands outside the game's play area (1.8-3.2 m from the sensor, 1.25 m either side) just
-    /// inside it, and keep the reported floor consistent with the body. Off by default here. Safe to set from any thread.
+    /// Slide a player outside the game's play area just inside it. Off by default here. Thread-safe.
     public var fitPlayArea: Bool {
         get { settingsLock.lock(); defer { settingsLock.unlock() }; return wantedFitPlayArea }
         set { settingsLock.lock(); wantedFitPlayArea = newValue; settingsLock.unlock() }
@@ -67,43 +56,35 @@ public final class L2KPipeline {
     private var wantedNormalize = false
     private var wantedNormalizePlayers = 1
 
-    /// Report the players on Dance Evolution's own standing points, seen by a level sensor (`l2k_map_params.normalize`):
-    /// one player 2.5 m in front of the sensor, two players 0.61 m either side of that. Replaces the fit when on.
-    /// Safe to set from any thread.
+    /// Report the players on the game's standing points, seen by a level sensor; replaces the fit. Thread-safe.
     public var normalize: Bool {
         get { settingsLock.lock(); defer { settingsLock.unlock() }; return wantedNormalize }
         set { settingsLock.lock(); wantedNormalize = newValue; settingsLock.unlock() }
     }
 
-    /// How many players the game is told about when normalising (1 or 2). Safe to set from any thread.
     public var normalizePlayers: Int {
         get { settingsLock.lock(); defer { settingsLock.unlock() }; return wantedNormalizePlayers }
         set { settingsLock.lock(); wantedNormalizePlayers = max(1, min(2, newValue)); settingsLock.unlock() }
     }
 
-    /// The play area Dance Evolution accepts a player in (read from the game, docs/01 section 8), in metres. The other
-    /// game's: `L2KGame.playAreaNear` etc.
+    /// Dance Evolution's play area, metres (docs/reference/games/dance-evolution.md §7).
     public static let playAreaNear: Float = 1.80, playAreaFar: Float = 3.20, playAreaHalfWidth: Float = 1.25
 
     private var wantedGame = L2KGame.danceEvolution
 
-    /// The game the skeleton is sent to: its play area is the one the fit keeps to, its standing point the one the
-    /// normalising uses (`l2k_map_params_set_game`); DanceAround takes one player, so it is told about one. The session
-    /// sets it from the receiver's consumer kind. Safe to set from any thread.
+    /// Sets the play area and standing point; the session sets it from the receiver's consumer kind. Thread-safe.
     public var game: L2KGame {
         get { settingsLock.lock(); defer { settingsLock.unlock() }; return wantedGame }
         set { settingsLock.lock(); wantedGame = newValue; settingsLock.unlock() }
     }
 
-    /// A player who is lost and comes back gets the slot and tracking id they had (on by default). Off: a returning
-    /// player is a new one after the half-second hold, as on a Kinect. Safe to set from any thread.
+    /// A lost player who returns gets their slot and id back (default on); off: a new player, as on a Kinect.
     public var keepIdentity: Bool {
         get { settingsLock.lock(); defer { settingsLock.unlock() }; return wantedKeepIdentity }
         set { settingsLock.lock(); wantedKeepIdentity = newValue; settingsLock.unlock() }
     }
 
-    /// Upper-body mode: track a player seen from about the waist up. The legs become a made-up standing pose
-    /// (reported inferred) and every frame carries L2K_FRAME_UPPER_BODY. Safe to set from any thread.
+    /// Waist-up tracking: the legs become a standing pose (inferred); frames carry L2K_FRAME_UPPER_BODY.
     public var upperBodyMode: Bool {
         get { settingsLock.lock(); defer { settingsLock.unlock() }; return wantedUpperBody }
         set { settingsLock.lock(); wantedUpperBody = newValue; settingsLock.unlock() }
@@ -113,10 +94,7 @@ public final class L2KPipeline {
     private var gameView = L2KGameView.identity
     private var gameViewSet = false
 
-    /// Frame the depth and colour images on the skeleton that is sent (`L2KGameView`), so that a player who is
-    /// reported somewhere else than the camera sees them - fitted into the play area, or normalised - is in the
-    /// images where the skeleton says. On by default. Off: the images are always the middle of the camera picture.
-    /// Safe to set from any thread.
+    /// Frame the images on the skeleton that is sent (`L2KGameView`); off: always the picture's middle.
     public var imagesFollowSkeleton: Bool {
         get { settingsLock.lock(); defer { settingsLock.unlock() }; return wantedImagesFollow }
         set { settingsLock.lock(); wantedImagesFollow = newValue; settingsLock.unlock() }
@@ -126,8 +104,6 @@ public final class L2KPipeline {
         l2k_mapper_init(&mapper, nil)
     }
 
-    /// Where the joints of the tracked skeletons fall in a 320 × 240 Kinect image: of the skeletons that are sent and
-    /// of the same skeletons as the camera sees them, joint for joint.
     private static func jointPixels(sent: l2k_skeleton_frame, picture: l2k_skeleton_frame) -> (sent: [SIMD2<Float>], picture: [SIMD2<Float>]) {
         var a: [SIMD2<Float>] = [], b: [SIMD2<Float>] = []
         let seen = Dictionary(uniqueKeysWithValues: picture.trackedSkeletons.map { ($0.slot, $0.skeleton) })
@@ -145,8 +121,7 @@ public final class L2KPipeline {
         return (a, b)
     }
 
-    /// The view for this frame's images: eased towards the fit so that it does not shake with the joints, and
-    /// back to the Kinect's own view when nobody is tracked.
+    /// Eased so that it does not shake with the joints; back to the Kinect's own view when nobody is tracked.
     private func updateGameView(sent: l2k_skeleton_frame, picture: l2k_skeleton_frame) -> L2KGameView {
         guard imagesFollowSkeleton else {
             gameView = .identity
@@ -164,15 +139,14 @@ public final class L2KPipeline {
         return gameView
     }
 
-    /// Give a measured sensor height above the floor (metres); <= 0 returns to estimating it from the feet.
+    /// Metres above the floor; <= 0 returns to estimating it from the feet.
     public func setSensorHeight(_ metres: Float) {
         l2k_mapper_set_floor(&mapper, metres)
     }
 
-    /// Build the Kinect frame for one source frame. Call from one queue only.
-    /// - Parameter playersOnly: keep depth only on player pixels (L2K_DEPTH_MODE_PLAYERS).
-    /// - Parameter colorPreviewFit: make `colorPreview` just wide enough to show the whole camera image, whatever
-    ///   `colorPreviewZoom` says (no preview when the camera sees no more than the Kinect).
+    /// Builds the Kinect frame for one source frame. Call from one queue only.
+    /// - Parameter playersOnly: depth only on player pixels (L2K_DEPTH_MODE_PLAYERS).
+    /// - Parameter colorPreviewFit: `colorPreview` just wide enough for the whole camera image.
     public func process(_ source: L2KSourceFrame, kind: UInt8, wantDepth: Bool, wantColor: Bool, playersOnly: Bool,
                         wantDepthPreview: Bool = false, colorPreviewZoom: Float = 1, colorPreviewFit: Bool = false) -> L2KFrame {
         var frame = skeletonFrame(source, kind: kind)
@@ -181,8 +155,7 @@ public final class L2KPipeline {
         return frame
     }
 
-    /// The first half of `process`: the Kinect skeleton frame, with no image. It takes well under a millisecond, so a
-    /// consumer that judges movement gets the skeleton before any image work is done (`L2KSession.onSkeleton`).
+    /// First half of `process`: the skeleton frame alone, in well under a millisecond.
     public func skeletonFrame(_ source: L2KSourceFrame, kind: UInt8) -> L2KFrame {
         let q = updateQuadrant(up: source.upCamera)
         let game = game
@@ -204,12 +177,10 @@ public final class L2KPipeline {
         var picture = skeleton
         picture.skeletons = mapper.picture
         frame.pictureSkeleton = picture
-        // The images go where the skeleton that is sent is (the same skeleton when nothing moved it: no change).
         frame.gameView = updateGameView(sent: skeleton, picture: picture)
         return frame
     }
 
-    /// The second half of `process`: the images of the frame `skeletonFrame` made from the same source frame.
     public func addImages(to frame: inout L2KFrame, from source: L2KSourceFrame, wantDepth: Bool, wantColor: Bool, playersOnly: Bool,
                           wantDepthPreview: Bool = false, colorPreviewZoom: Float = 1, colorPreviewFit: Bool = false) {
         let q = frame.quadrant
@@ -231,7 +202,6 @@ public final class L2KPipeline {
         }
     }
 
-    /// JPEG of a frame's colour image.
     public func jpeg(_ color: CIImage, quality: Double) -> Data? {
         let options: [CIImageRepresentationOption: Any] = [
             CIImageRepresentationOption(rawValue: kCGImageDestinationLossyCompressionQuality as String): quality,
@@ -239,7 +209,7 @@ public final class L2KPipeline {
         return ciContext.jpegRepresentation(of: color, colorSpace: colorSpace, options: options)
     }
 
-    /// Level distance from the sensor of a source body (its pelvis, else its neck), nil if neither is known.
+    /// Level distance of a source body (pelvis, else neck) from the sensor; nil if neither is known.
     static func realDistance(of body: l2k_src_body?, quadrant: Int32, up: l2k_vec3) -> Float? {
         guard let body else { return nil }
         let conf = withUnsafeBytes(of: body.conf) { Array($0) }
@@ -255,7 +225,7 @@ public final class L2KPipeline {
 
     // MARK: - roll
 
-    /// The roll quadrant only changes when the device is clearly past the diagonal, so it does not flicker at 45 degrees.
+    /// Changes only when the device is clearly past the diagonal, so it does not flicker at 45°.
     private func updateQuadrant(up: SIMD3<Float>) -> Int32 {
         let candidate = l2k_quadrant_from_up(up.x, up.y)
         if quadrant < 0 {
@@ -276,7 +246,7 @@ public final class L2KPipeline {
         let mask = source.personMask.flatMap { CVPixelBufferGetPixelFormatType($0) == kCVPixelFormatType_OneComponent8 ? $0 : nil }
 
         if depthMap == nil && mask == nil {
-            // The source sees no pixels at all (synthetic, or a device without depth and segmentation): draw the skeletons.
+            // No pixels at all (synthetic, or no depth map and no mask): draw the skeletons.
             pixels.withUnsafeMutableBufferPointer { l2k_depth_rasterize(&skeleton, $0.baseAddress, width, height, 0) }
             return pixels
         }
@@ -320,8 +290,8 @@ public final class L2KPipeline {
         return pixels
     }
 
-    /// The person mask does not say who is who. With two tracked players, each player pixel goes to the player
-    /// whose body centre is nearest in the image (by column).
+    /// The mask does not say who is who: with two players, each player pixel goes to the one whose body centre
+    /// is nearest by image column.
     private func relabelPlayers(_ pixels: inout [UInt16], tracked: [(slot: Int, skeleton: l2k_skeleton)]) {
         let width = Int(L2K_DEPTH_WIDTH), height = Int(L2K_DEPTH_HEIGHT)
         var columns: [(u: Float, index: UInt16)] = []
@@ -342,7 +312,6 @@ public final class L2KPipeline {
         }
     }
 
-    /// The source's depth map (and mask) through the virtual Kinect camera, with nothing filtered out.
     private func depthPreview(_ source: L2KSourceFrame, quadrant: Int32) -> L2KDepthPreview? {
         guard let depthMap = source.depthMap, CVPixelBufferGetPixelFormatType(depthMap) == kCVPixelFormatType_DepthFloat32 else { return nil }
         let mask = source.personMask.flatMap { CVPixelBufferGetPixelFormatType($0) == kCVPixelFormatType_OneComponent8 ? $0 : nil }
@@ -379,23 +348,21 @@ public final class L2KPipeline {
 
     // MARK: - colour
 
-    /// Crop / rotate / mirror the camera image into the virtual Kinect's colour image.
-    /// The two cameras share their centre and differ by a roll of quarter turns, so the mapping is affine.
-    /// `zoom` > 1 widens the view around the same centre (for previews): the virtual image then spans
-    /// zoom times the Kinect's field of view in tangent space.
+    /// Crop / rotate / mirror the camera image into the Kinect's colour image: the cameras share their centre and
+    /// differ by quarter turns, so the mapping is affine. `zoom` > 1 widens the view (tangent space), for previews.
     private func colorImage(_ buffer: CVPixelBuffer, camera: l2k_src_camera, quadrant: Int32, zoom: Float = 1) -> CIImage {
         let image = CIImage(cvPixelBuffer: buffer)
         let sw = CGFloat(CVPixelBufferGetWidth(buffer)), sh = CGFloat(CVPixelBufferGetHeight(buffer))
         let width = CGFloat(L2K_COLOR_WIDTH), height = CGFloat(L2K_COLOR_HEIGHT)
         var cam = camera
 
-        // Where three corners of the virtual image fall in the source image (Core Image coordinates: origin bottom-left).
+        // Where three corners of the virtual image fall in the source (Core Image: origin bottom-left).
         func sourcePoint(_ un: Float, _ vn: Float) -> CGPoint {
             var sx: Float = 0, sy: Float = 0
             l2k_virtual_to_source(&cam, quadrant, un, vn, &sx, &sy)
             return CGPoint(x: CGFloat(sx) * sw, y: (1 - CGFloat(sy)) * sh)
         }
-        let lo = 0.5 - zoom / 2, hi = 0.5 + zoom / 2 // the mapping is linear, so it extends outside 0...1
+        let lo = 0.5 - zoom / 2, hi = 0.5 + zoom / 2 // linear, so it extends outside 0...1
         let p00 = sourcePoint(lo, lo), p10 = sourcePoint(hi, lo), p01 = sourcePoint(lo, hi)
         // Solve T(p00) = (0,h), T(p10) = (w,h), T(p01) = (0,0) for the affine T.
         let e1 = CGPoint(x: p10.x - p00.x, y: p10.y - p00.y), e2 = CGPoint(x: p01.x - p00.x, y: p01.y - p00.y)

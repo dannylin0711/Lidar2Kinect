@@ -1,11 +1,5 @@
-// Capture source: the LiDAR depth map from ARKit, with the body found by Vision in the camera image.
-//
-// Why this shape (measured on an iPad Pro M2 and an iPhone 17 Pro, 2026-11-10): ARKit gives the LiDAR
-// scene depth only in a world-tracking session, and there it supports neither 2D body detection nor 3D
-// body tracking alongside it. So ARKit supplies the camera image, its intrinsics, gravity and the depth
-// map; Vision finds the 2D body joints of everyone in the image; each joint is given the depth the LiDAR
-// measured at its pixel (DepthLift). The result is a metric 3D skeleton for up to two people, and the
-// depth map with the person mask becomes the Kinect depth + player index image.
+// Capture source: ARKit's LiDAR depth map with the bodies Vision finds in the camera image.
+// docs/reference/capture-sources.md "LiDAR depth".
 #if os(iOS)
 import ARKit
 import Foundation
@@ -36,15 +30,13 @@ public final class VisionDepthSource: NSObject, L2KSource, ARSessionDelegate {
     private var seenRate = 0.0, processedRate = 0.0
     private var lastError: String?
 
-    /// Frames are processed at most this often (a Kinect delivers 30 per second; ARKit's camera runs at 60). Set on
-    /// the source's queue (`requestFrameRate`).
+    /// At most this many frames a second are processed (ARKit's camera runs at 60). Set on the source's queue.
     public var processingRate: Double = 30
 
-    /// ARKit delivers 60 camera frames a second; Vision on each of them is what limits the rate.
+    /// Vision on each frame is what limits the rate.
     public var maxFrameRate: Double { 60 }
 
     public func requestFrameRate(_ rate: Double) { processingRate = min(max(rate, 1), 60) }
-    /// Take the person mask from Vision even where ARKit offers one together with the depth map.
     public var forceVisionMask = false
 
     public static var isSupported: Bool {
@@ -96,8 +88,7 @@ public final class VisionDepthSource: NSObject, L2KSource, ARSessionDelegate {
         let now = ProcessInfo.processInfo.systemUptime
         framesSeen += 1
         rateSeen += 1
-        // Keep to the processing rate, and never work on a frame that is already old: if Vision falls behind,
-        // frames are skipped instead of queueing up.
+        // Keep to the processing rate and skip frames that are already old, so they never queue up behind Vision.
         if now - frame.timestamp > 0.15 {
             framesStale += 1
             return
@@ -284,7 +275,6 @@ public final class VisionDepthSource: NSObject, L2KSource, ARSessionDelegate {
 
 /// What this device's ARKit can do, for the app's diagnostics. Facts read from ARKit at run time.
 public enum L2KDeviceSupport {
-    /// The camera formats ARKit offers for world tracking and for body tracking, one line each.
     public static func videoFormats() -> [String] {
         func describe(_ label: String, _ formats: [ARConfiguration.VideoFormat]) -> [String] {
             formats.map { f in

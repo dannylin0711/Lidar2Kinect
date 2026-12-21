@@ -2,7 +2,7 @@
 import Foundation
 import L2KShared
 
-/// The 20 Kinect v1 joints, in NUI order. LEFT / RIGHT are the player's own left / right.
+/// The 20 Kinect v1 joints in NUI order; left / right are the player's own.
 public enum KinectJoint: Int, CaseIterable {
     case hipCenter = 0, spine, shoulderCenter, head
     case shoulderLeft, elbowLeft, wristLeft, handLeft
@@ -10,7 +10,6 @@ public enum KinectJoint: Int, CaseIterable {
     case hipLeft, kneeLeft, ankleLeft, footLeft
     case hipRight, kneeRight, ankleRight, footRight
 
-    /// The bones of the stick figure, for drawing.
     public static let bones: [(KinectJoint, KinectJoint)] = [
         (.hipCenter, .spine), (.spine, .shoulderCenter), (.shoulderCenter, .head),
         (.shoulderCenter, .shoulderLeft), (.shoulderLeft, .elbowLeft), (.elbowLeft, .wristLeft), (.wristLeft, .handLeft),
@@ -32,19 +31,18 @@ public enum L2K {
     public static let streamSkeleton = UInt32(L2K_STREAM_SKELETON)
     public static let streamDepth = UInt32(L2K_STREAM_DEPTH)
     public static let streamColor = UInt32(L2K_STREAM_COLOR)
-    /// 30-joint bodies (Kinect v2's joints and five face points; DanceAround's receiver asks for them).
+    /// 30-joint bodies: Kinect v2's joints and five face points.
     public static let streamBody = UInt32(L2K_STREAM_BODY)
-    /// Skeleton frames per second when the receiver asks for no rate (a Kinect's rate).
+    /// Skeleton frames a second when the receiver asks for none (a Kinect's).
     public static let defaultRate = Double(L2K_DEFAULT_RATE)
 
-    /// Microseconds on the monotonic clock the frame timestamps use (the system uptime clock).
+    /// On the clock the frame timestamps use (system uptime).
     public static func nowMicroseconds() -> UInt64 {
         UInt64(ProcessInfo.processInfo.systemUptime * 1_000_000)
     }
 }
 
-/// The game a receiver feeds, from its CONFIG consumer kind (`l2k_game_of_consumer`). Each has its own play area and
-/// standing point (docs/03 "Play area").
+/// The game a receiver feeds (its CONFIG consumer kind): the play area and standing point.
 public enum L2KGame: Int32, CaseIterable {
     case danceEvolution = 0 // L2K_GAME_DANCE_EVOLUTION
     case danceAround = 1    // L2K_GAME_DANCEAROUND
@@ -55,7 +53,6 @@ public enum L2KGame: Int32, CaseIterable {
 
     public var name: String { self == .danceAround ? "DanceAround" : "Dance Evolution" }
 
-    /// The mapper's play area and standing point for this game (the other fields are left alone).
     func apply(to params: inout l2k_map_params) { l2k_map_params_set_game(&params, rawValue) }
 
     private var params: l2k_map_params {
@@ -65,24 +62,20 @@ public enum L2KGame: Int32, CaseIterable {
         return p
     }
 
-    /// Where the game takes a player (metres from the sensor, level; sideways either side of its axis): the area the
-    /// game reads, not the 10 cm smaller one the fit keeps to.
+    /// The area the game reads (metres, level), 10 cm larger than the one the fit keeps to.
     public var playAreaNear: Float { params.area_near - 0.10 }
     public var playAreaFar: Float { params.area_far + 0.10 }
     public var playAreaHalfWidth: Float { params.area_half_width + 0.10 }
-    /// Where "Best position" puts a single player (metres from the sensor).
+    /// Where "Best position" puts a single player, metres from the sensor.
     public var standingDistance: Float { params.norm_distance }
-    /// The game can take two players at once (DanceAround takes the nearest body only).
     public var takesTwoPlayers: Bool { self == .danceEvolution }
 }
 
 public extension l2k_body_frame {
-    /// The six body slots.
     var slots: [l2k_body] {
         withUnsafeBytes(of: bodies) { Array($0.bindMemory(to: l2k_body.self)) }
     }
 
-    /// Slots that hold a fully tracked body, with their slot index.
     var trackedBodies: [(slot: Int, body: l2k_body)] {
         slots.enumerated().compactMap { $0.element.state == UInt8(L2K_SKELETON_TRACKED) ? (slot: $0.offset, body: $0.element) : nil }
     }
@@ -99,17 +92,15 @@ public extension l2k_body {
 }
 
 public extension l2k_skeleton_frame {
-    /// The six skeleton slots.
     var slots: [l2k_skeleton] {
         withUnsafeBytes(of: skeletons) { Array($0.bindMemory(to: l2k_skeleton.self)) }
     }
 
-    /// Slots that hold a fully tracked skeleton, with their slot index.
     var trackedSkeletons: [(slot: Int, skeleton: l2k_skeleton)] {
         slots.enumerated().compactMap { $0.element.isTracked ? (slot: $0.offset, skeleton: $0.element) : nil }
     }
 
-    /// Sensor tilt in degrees, positive = looking upwards.
+    /// Sensor tilt in degrees, positive = looking up.
     var elevationDegrees: Float { l2k_elevation_degrees(up) }
 }
 
@@ -130,7 +121,7 @@ public extension l2k_skeleton {
 }
 
 public extension l2k_src_body {
-    /// Set one source joint (index = L2K_SRC_*), position in source camera space.
+    /// Index L2K_SRC_*, position in source camera space.
     mutating func set(_ joint: Int, _ position: SIMD3<Float>, confidence: UInt8) {
         withUnsafeMutableBytes(of: &p) {
             $0.bindMemory(to: l2k_vec3.self)[joint] = l2k_vec3(x: position.x, y: position.y, z: position.z)
@@ -139,7 +130,6 @@ public extension l2k_src_body {
     }
 }
 
-/// Copy a Swift string into a fixed `char[]` field (NUL padded, always terminated).
 func l2kSetName<T>(_ field: inout T, _ string: String) {
     withUnsafeMutableBytes(of: &field) { buffer in
         for i in 0..<buffer.count { buffer[i] = 0 }
@@ -147,7 +137,6 @@ func l2kSetName<T>(_ field: inout T, _ string: String) {
     }
 }
 
-/// Read a fixed `char[]` field as a string.
 func l2kGetName<T>(_ field: T) -> String {
     withUnsafeBytes(of: field) { buffer in
         let bytes = buffer.prefix { $0 != 0 }

@@ -1,22 +1,5 @@
-// Capture source: one camera alone, with Vision's body pose. No LiDAR. Two lenses: the rear ultra-wide camera, and
-// the front camera (the one that sees the player when the game is on this device's own screen).
-//
-// The LiDAR only covers the normal wide camera's view (and ARKit offers only that camera - read from its
-// supported video formats on an iPhone 17 Pro), so a wider view means doing without measured depth. The
-// ultra-wide camera sees a whole standing person from about a metre away. Vision estimates the 3D pose of
-// one person from the image; the depth image is the person mask at the body's distance, or the figure drawn
-// from the skeleton.
-//
-// The whole view is used: the capture format is the one that shows the most (a 4:3 format reads the whole sensor;
-// the 16:9 ones cut the top and the bottom off), nothing that crops is on (stabilisation, Center Stage, zoom), and
-// Vision is given the whole frame.
-//
-// Latency: the skeleton leaves this source as soon as Vision has it; the person mask (for the depth image) is made
-// afterwards and only when an image is wanted. `captureRate` 60 runs the camera at 60 frames a second where a format
-// allows it and still detects on 30 of them: a picture is then younger when it arrives (measured: "Timing" line).
-//
-// Distances are Vision's estimate (it assumes a body height when it cannot measure one), so the skeleton is
-// right in shape and direction but only roughly in scale. Dance Evolution judges limb directions, not size.
+// Capture source: one camera (rear ultra-wide or front) with Vision's body pose, no LiDAR.
+// docs/reference/capture-sources.md "Ultra-wide" and "Front camera".
 #if os(iOS)
 import AVFoundation
 import CoreMotion
@@ -24,11 +7,8 @@ import Foundation
 import L2KShared
 
 public final class UltraWideSource: NSObject, L2KSource, AVCaptureVideoDataOutputSampleBufferDelegate {
-    /// Which camera the source runs on.
     public enum Lens: String {
-        /// the rear ultra-wide camera
         case rearUltraWide
-        /// the camera on the screen's side (the widest one the device has there)
         case front
     }
 
@@ -38,14 +18,12 @@ public final class UltraWideSource: NSObject, L2KSource, AVCaptureVideoDataOutpu
     public var onFrame: ((L2KSourceFrame) -> Void)?
     public let lens: Lens
 
-    /// - Parameter captureRate: frames per second asked of the camera, 30 or 60. 60: the format with the widest view
-    ///   among those that run that fast (it can show less than the 30 fps one; 30 again when the camera has none).
-    ///   The body is still detected 30 times a second, on the newest frame, unless a receiver asks for more
-    ///   (`requestFrameRate`): then on every frame Vision keeps up with.
+    /// - Parameter captureRate: 30 or 60. 60: the widest format that runs that fast (it may show less; 30 when the
+    ///   camera has none). The body is detected 30 times a second unless a receiver asks for more (`requestFrameRate`).
     public init(lens: Lens = .rearUltraWide, captureRate: Double = 30) {
         self.lens = lens
         self.captureRate = captureRate
-        // The rear camera's mounting is known (it ran on a device); the front camera's differs between devices.
+        // The rear camera's mounting is known; the front camera's differs between devices.
         mounting = L2KCameraMounting(adopts: lens == .front)
         super.init()
     }
@@ -64,7 +42,6 @@ public final class UltraWideSource: NSObject, L2KSource, AVCaptureVideoDataOutpu
     private var maskFrame = 0, maskMs = 0.0, masksMade = 0
     private let captureRate: Double
     private var runningRate = 30.0
-    /// The body is detected on at most this many camera frames a second (`requestFrameRate`; on `queue`).
     private var detectionRate = 30.0
     private var lastUsedTime: Double?
     private var used = 0, usedCount = 0, usedRate = 0.0
@@ -75,11 +52,10 @@ public final class UltraWideSource: NSObject, L2KSource, AVCaptureVideoDataOutpu
     private var visionQuadrant: Int32 = -1
     private var workMs = 0.0, delayMs = 0.0
 
-    /// For troubleshooting: use the capture format of this size ("1280x720") instead of the one with the widest view.
+    /// Troubleshooting: the capture format of this size ("1280x720") instead of the widest one.
     public static var formatOverride: String?
-    /// Give Vision the camera's intrinsics, so that its distances are true ones (see VisionCanvas.swift).
-    /// The limbs' depths as before 0.9.4: towards or away from the camera as Vision's 3D model has it, with the model's
-    /// bone lengths. Off (default): the 0.9.4 rule (`VisionHybridDetector.DepthRule.adaptive`, lengths from the picture).
+    /// The limbs' depths as the 3D model leans them, with its bone lengths. Off (default):
+    /// `VisionHybridDetector.DepthRule.adaptive` with lengths from the picture.
     public var depthFromModel: Bool {
         get { detector.depthRule == .model }
         set {
@@ -88,7 +64,7 @@ public final class UltraWideSource: NSObject, L2KSource, AVCaptureVideoDataOutpu
         }
     }
 
-    /// The camera's rate as it runs (30 until it has started; 60 only with `captureRate` 60 and a format that allows it).
+    /// 30 until started; 60 only with `captureRate` 60 and a format that allows it.
     public var maxFrameRate: Double {
         stateLock.lock()
         defer { stateLock.unlock() }
@@ -98,6 +74,7 @@ public final class UltraWideSource: NSObject, L2KSource, AVCaptureVideoDataOutpu
 
     public func requestFrameRate(_ rate: Double) { detectionRate = max(1, rate) }
 
+    /// Give Vision the camera's intrinsics, so that its distances are true ones (VisionCanvas.swift).
     public var usesCameraIntrinsics: Bool {
         get { detector.givesIntrinsics }
         set { detector.givesIntrinsics = newValue }
@@ -109,7 +86,7 @@ public final class UltraWideSource: NSObject, L2KSource, AVCaptureVideoDataOutpu
     private var frames = 0
     private var rateStart: TimeInterval = 0, rateCount = 0, rate = 0.0
 
-    /// The longest exposure allowed is 1/this second.
+    /// The longest exposure is 1/this second.
     public static let shortestExposureDenominator: Int32 = 120
 
     public static var camera: AVCaptureDevice? { camera(for: .rearUltraWide) }
@@ -118,7 +95,7 @@ public final class UltraWideSource: NSObject, L2KSource, AVCaptureVideoDataOutpu
 
     public static func isSupported(_ lens: Lens) -> Bool { camera(for: lens) != nil }
 
-    /// The device for a lens. Front: of the cameras on the screen's side, the one that can show the most.
+    /// Front: of the cameras on the screen's side, the one that shows the most.
     public static func camera(for lens: Lens) -> AVCaptureDevice? {
         switch lens {
         case .rearUltraWide:
@@ -134,15 +111,12 @@ public final class UltraWideSource: NSObject, L2KSource, AVCaptureVideoDataOutpu
         }
     }
 
-    /// Whether the lens's camera can run at 60 frames a second and still show what it shows at 30 (then the faster
-    /// camera only costs power). iPad Pro 11" (M2) front camera: yes (1920×1440, 107° × 91° at both rates); iPhone 17
-    /// Pro front camera: no (84° × 84° at 30, 84° × 68° at 60).
+    /// Whether the lens's camera runs at 60 fps with the view it has at 30 (then 60 only costs power).
     public static func fastCameraKeepsView(_ lens: Lens) -> Bool {
         guard let device = camera(for: lens) else { return false }
         return L2KCameraView.fastFormatKeepsView(formats(of: device).map(\.info))
     }
 
-    /// The device's 8-bit video formats with what matters for choosing among them.
     static func formats(of device: AVCaptureDevice) -> [(format: AVCaptureDevice.Format, info: L2KCameraFormat)] {
         let corrected = device.isGeometricDistortionCorrectionSupported
         func describe(_ format: AVCaptureDevice.Format) -> L2KCameraFormat {
@@ -159,7 +133,6 @@ public final class UltraWideSource: NSObject, L2KSource, AVCaptureVideoDataOutpu
         return (plain.isEmpty ? device.formats : plain).map { ($0, describe($0)) }
     }
 
-    /// For troubleshooting: every format of the lens's camera and the one the source would pick.
     public static func formatReport(for lens: Lens, captureRate: Double = 30) -> [String] {
         guard let device = camera(for: lens) else { return ["\(lens.rawValue): no such camera"] }
         let all = formats(of: device)
@@ -223,8 +196,7 @@ public final class UltraWideSource: NSObject, L2KSource, AVCaptureVideoDataOutpu
             self.runningRate = 30
             self.rotation = AVCaptureDevice.RotationCoordinator(device: camera, previewLayer: nil)
             if self.lens == .front {
-                // Center Stage pans and crops the front camera's picture to follow a person: the view must stay whole
-                // and the picture must stay where the camera's intrinsics say it is.
+                // Center Stage pans and crops: the view must stay whole and where the intrinsics say.
                 AVCaptureDevice.centerStageControlMode = .app
                 AVCaptureDevice.isCenterStageEnabled = false
             }
@@ -249,8 +221,7 @@ public final class UltraWideSource: NSObject, L2KSource, AVCaptureVideoDataOutpu
             }
             self.session.addOutput(output)
 
-            // The format that shows the most. The device stays locked until the session runs, so the session does not
-            // put its own choice back.
+            // The device stays locked until the session runs, so the session does not put its own choice back.
             let all = Self.formats(of: camera)
             var chosen = L2KCameraView.widestFormat(all.map(\.info), frameRate: self.captureRate)
             var forced = false
@@ -267,8 +238,7 @@ public final class UltraWideSource: NSObject, L2KSource, AVCaptureVideoDataOutpu
                 // The ultra-wide lens bends straight lines; the correction gives the pinhole picture the maths assumes.
                 if camera.isGeometricDistortionCorrectionSupported { camera.isGeometricDistortionCorrectionEnabled = true }
                 let format = camera.activeFormat
-                // A Kinect delivers 30 frames per second. A faster camera (captureRate 60) still gives 30 skeletons a
-                // second, each from a picture that took less time to get here.
+                // A faster camera still gives 30 skeletons a second, each from a younger picture.
                 func runs(_ rate: Double) -> Bool {
                     format.videoSupportedFrameRateRanges.contains { $0.minFrameRate <= rate && $0.maxFrameRate >= rate - 0.5 }
                 }
@@ -281,8 +251,7 @@ public final class UltraWideSource: NSObject, L2KSource, AVCaptureVideoDataOutpu
                 self.stateLock.lock()
                 self.publishedRate = self.runningRate
                 self.stateLock.unlock()
-                // Short exposures: a fast-moving hand smeared across the frame is a hand the detector loses.
-                // The camera raises its gain instead; a noisier picture costs the detector less than blur.
+                // Short exposures: a hand smeared across the frame is lost. The camera raises its gain instead.
                 let shortest = CMTime(value: 1, timescale: Self.shortestExposureDenominator)
                 if CMTimeCompare(shortest, format.minExposureDuration) >= 0, CMTimeCompare(shortest, format.maxExposureDuration) <= 0 {
                     camera.activeMaxExposureDuration = shortest
@@ -329,7 +298,7 @@ public final class UltraWideSource: NSObject, L2KSource, AVCaptureVideoDataOutpu
             rateCount = 0
             usedCount = 0
         }
-        // A camera running faster than the detection rate (60 against 30): the body is detected on every second frame.
+        // Faster than the detection rate: the body is detected on every second frame.
         if taken.isFinite {
             guard L2KCameraView.usesFrame(at: taken, last: lastUsedTime, rate: detectionRate) else { return }
             lastUsedTime = taken
@@ -355,16 +324,12 @@ public final class UltraWideSource: NSObject, L2KSource, AVCaptureVideoDataOutpu
             camera = l2k_src_camera(fxn: fx / width, fyn: fx / height, cxn: 0.5, cyn: 0.5)
         }
 
-        // World up in camera space (x image right, y image up, z towards the viewer behind the camera). Core Motion's
-        // device axes: x to the right of the screen and y to its top in portrait, z out of the screen. The rear
-        // camera's image has x along -y(device) and y along +x(device), and it looks along -z(device). The front
-        // camera looks along +z(device); its image, not mirrored, is assumed to have x along -y(device) and y along
-        // -x(device) (a sensor upright with the device held the other way round in landscape), and `mounting` puts
-        // that right from the system's own level angle if this device's front camera sits differently.
-        // The system's level angle is the turn the connection has to apply to the camera's own frames. The frames
-        // here have already been turned by the connection's angle - not 0 for every camera: the iPhone 17 Pro's front
-        // camera has a level angle of 0° in portrait, yet its frames arrive lying on their side as an older front
-        // camera's do (seen 2026-11-11) - so what is left to turn is the difference.
+        // World up in camera space (x image right, y image up, z towards the viewer). Core Motion's device axes:
+        // x to the right of the screen, y to its top in portrait, z out of it. Rear camera: image x = -y(device),
+        // y = +x(device), looking along -z(device). Front camera: looking along +z(device), its unmirrored image
+        // assumed x = -y(device), y = -x(device); `mounting` corrects that from the system's level angle. The frames
+        // are already turned by the connection's angle, so the difference is what is left
+        // (docs/reference/capture-sources.md "Front camera").
         let connectionAngle = Float(connection.videoRotationAngle)
         let levelAngle = rotation.map { L2KCameraView.remainingTurn(levelAngle: Float($0.videoRotationAngleForHorizonLevelCapture), applied: connectionAngle) }
         var up = SIMD3<Float>(0, 1, 0)
@@ -376,8 +341,7 @@ public final class UltraWideSource: NSObject, L2KSource, AVCaptureVideoDataOutpu
                 haveGravity = true
             }
         }
-        // Which way is up for Vision. A device lying flat has no "up" in its picture: the roll then stays as it was,
-        // and it only changes when the picture is clearly turned (the picture for Vision changes shape with it).
+        // A device lying flat has no up in its picture: the roll changes only when the picture is clearly turned.
         let candidate = l2k_quadrant_from_up(up.x, up.y)
         if visionQuadrant < 0 {
             visionQuadrant = candidate
@@ -389,9 +353,8 @@ public final class UltraWideSource: NSObject, L2KSource, AVCaptureVideoDataOutpu
         let visionStart = ProcessInfo.processInfo.systemUptime
         let joints = detector.detect(in: image, quadrant: quadrant, camera: camera)
         let poseMs = (ProcessInfo.processInfo.systemUptime - visionStart) * 1000
-        // The person mask is made when an image asks for it, which is after the skeleton has been handed on (the
-        // pipeline makes the skeleton first). The silhouette changes slowly compared with the pose: a mask is kept
-        // for two frames. Runs on this queue, inside `onFrame` below.
+        // The person mask is made only when an image asks for it, after the skeleton has gone; kept for two frames
+        // (the silhouette changes slowly). On this queue, inside `onFrame`.
         let index = used
         let makeMask: () -> CVPixelBuffer? = { [self] in
             if lastMask == nil || index - maskFrame >= 2 {
@@ -429,7 +392,7 @@ public final class UltraWideSource: NSObject, L2KSource, AVCaptureVideoDataOutpu
                          + String(format: ", up in camera space (%.2f %.2f %.2f)", up.x, up.y, up.z))
             lines.append(mounting.summary + (rotation.map { String(format: " (level angle %.0f°, frames already turned %.0f°)", $0.videoRotationAngleForHorizonLevelCapture, connectionAngle) } ?? ""))
             if !joints.isEmpty {
-                // where Vision put each joint in the camera buffer (u right, v down), and how far away
+                // where Vision put each joint in the buffer (u right, v down), and how far away
                 lines.append("Joints u,v,m: " + joints.map { String(format: "%d:%.2f,%.2f,%.1f", $0.source, $0.u, $0.v, $0.depth) }.joined(separator: " "))
             }
             lines.append(String(format: "Vision 2D + 3D pose: %d joints (%d from the picture, %d from the model), %.0f ms",

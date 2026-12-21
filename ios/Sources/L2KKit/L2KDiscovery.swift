@@ -1,5 +1,4 @@
-// Finds receivers that advertise themselves with Bonjour (service type "_l2k._udp").
-// A receiver does not have to advertise: its address can always be typed in.
+// Finds receivers advertised with Bonjour ("_l2k._udp"); an address can always be typed in instead.
 import Foundation
 import Network
 

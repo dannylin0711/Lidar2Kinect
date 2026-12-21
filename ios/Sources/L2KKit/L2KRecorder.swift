@@ -1,5 +1,4 @@
-// Records the source camera's frames to a movie file for a few seconds, for troubleshooting: the clip is run
-// through the detectors again on the Mac to measure what they find. Nothing is recorded unless asked.
+// Records the source camera's frames for a few seconds, to run the detectors over them on the Mac.
 import AVFoundation
 import CoreVideo
 import Foundation
@@ -48,7 +47,6 @@ public final class L2KRecorder {
         state = .recording(secondsLeft: Int(seconds.rounded(.up)))
     }
 
-    /// Give every source frame to the recorder; it ignores them unless a recording is running.
     public func append(_ image: CVPixelBuffer?, timestamp: TimeInterval, extra: [String: Any] = [:]) {
         lock.lock()
         defer { lock.unlock() }

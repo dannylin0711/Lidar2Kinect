@@ -1,5 +1,4 @@
-// A source without a camera: the shared library's dancing figure, plus a generated colour image.
-// It runs everywhere (simulator, macOS tests) and exercises the whole pipeline and the wire protocol.
+// A source without a camera: the shared library's dancing figure and a generated picture. Runs everywhere.
 import CoreVideo
 import Foundation
 import L2KShared
