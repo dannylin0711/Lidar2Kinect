@@ -8,17 +8,15 @@ struct SensorPreview: View {
     let skeleton: l2k_skeleton_frame?
     /// The picture shows this many times the Kinect's field of view; the Kinect's own image is the framed middle.
     var zoom: CGFloat = 1
-    /// The skeletons as the camera sees them. The overlay on the picture draws these (the picture shows where the
-    /// player really is); the top view draws `skeleton` (what the game is told).
+    /// Drawn over the picture; the top view draws `skeleton` (what the game is told).
     var pictureSkeleton: l2k_skeleton_frame?
     /// The part of the camera picture the game's images show (the dashed frame on a zoomed-out picture).
     var gameView = L2KGameView.identity
 
     private static let slotColors: [Color] = [.green, .cyan, .yellow, .pink, .purple, .mint]
 
-    /// A small view from above in the top-right corner: what the game is told about where the player is and how far
-    /// each limb reaches towards the sensor - the part a front view cannot show. The sensor is at the bottom, the
-    /// frame is the game's play area (1.8-3.2 m away, 1.25 m either side).
+    /// A small view from above, top right: where the game is told the player is and how far each limb reaches
+    /// towards the sensor. Sensor at the bottom; the frame is Dance Evolution's play area (1.8-3.2 m, ±1.25 m).
     private func drawTopView(_ skeleton: l2k_skeleton_frame, in context: inout GraphicsContext, size: CGSize) {
         let box = CGRect(x: size.width * 0.70, y: size.height * 0.03, width: size.width * 0.27, height: size.width * 0.27 * 4.0 / 3.6)
         context.fill(Path(roundedRect: box, cornerRadius: 6), with: .color(.black.opacity(0.55)))
@@ -84,8 +82,7 @@ struct SensorPreview: View {
                     var path = Path()
                     path.move(to: pa)
                     path.addLine(to: pb)
-                    // The player's own left side is orange, right side blue, the middle the slot's colour:
-                    // raise your left hand and the orange arm must go up.
+                    // The player's left side orange, right side blue, the middle the slot's colour.
                     let side = Self.side(of: b)
                     context.stroke(path, with: .color(side < 0 ? .orange : side > 0 ? .blue : color), lineWidth: 3)
                 }

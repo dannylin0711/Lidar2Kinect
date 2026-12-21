@@ -1,6 +1,5 @@
-// The L2K1 receiver: listens for a sender (the Lidar2Kinect app on another device), answers its HELLO with CONFIG and
-// turns the streams it sends back into `L2KFrame`s - what a game port consumes in place of an in-process source.
-// Protocol rules: docs/02-wire-protocol.md. Packet bytes are read and written by the shared C library.
+// The L2K1 receiver: answers a sender's HELLO with CONFIG and turns its streams into `L2KFrame`s, for a game
+// port that takes its sensor from another device. Protocol: docs/reference/protocol.md.
 import CoreImage
 import Foundation
 import L2KShared
@@ -16,7 +15,6 @@ public final class L2KReceiver {
 
     public struct Status: Equatable {
         public var state: State = .idle
-        /// The UDP port actually listened on.
         public var port: UInt16 = 0
         public var senderName = ""
         public var senderAddress = ""
@@ -33,10 +31,8 @@ public final class L2KReceiver {
         public init() {}
     }
 
-    /// Every skeleton frame received, on the receiver's queue. `depth` / `color` are set on the first frame after
-    /// a whole image arrived and nil otherwise. When the sender goes away (BYE, or silence for L2K_PEER_TIMEOUT_MS)
-    /// one more frame with no bodies is handed out, so a consumer does not keep the last pose as a live player.
-    /// Keep the work short or hand it off.
+    /// Every skeleton frame, on the receiver's queue. When the sender goes (BYE or L2K_PEER_TIMEOUT_MS of silence),
+    /// one frame with no bodies follows, so a consumer does not keep the last pose. Keep the work short.
     public var onFrame: ((L2KFrame) -> Void)?
     /// Called on the receiver's queue when the status changes, and once a second while receiving.
     public var onStatus: ((Status) -> Void)?
@@ -83,8 +79,7 @@ public final class L2KReceiver {
         colorStorage.deallocate()
     }
 
-    /// Open the port (0 = any free port; `Status.port` says which) and, with `advertise`, announce it with Bonjour so
-    /// the sending app lists this receiver by name.
+    /// Open the port (0 = any free port; `Status.port` says which); `advertise` announces it with Bonjour.
     public func start(port: UInt16 = L2K.defaultPort, advertise: Bool = true) {
         queue.async { [weak self] in
             guard let self else { return }

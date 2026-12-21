@@ -1,5 +1,4 @@
-// One capture source -> pipeline -> (a) a local consumer and (b) the network sender.
-// The Lidar2Kinect app uses both; a game port that reads the sensor in-process uses only `onFrame`.
+// One capture source → pipeline → a local consumer (`onFrame`) and the network sender.
 import CoreImage
 import Foundation
 import L2KShared
@@ -7,35 +6,27 @@ import L2KShared
 public final class L2KSession {
     public let pipeline = L2KPipeline()
     public let sender = L2KSender()
-    /// Records the source's camera frames when asked (troubleshooting).
     public let recorder = L2KRecorder()
     public private(set) var source: L2KSource?
 
-    /// Every produced frame, on the source's queue. Keep the work short or hand it off.
+    /// Every frame, on the source's queue. Keep the work short.
     public var onFrame: ((L2KFrame) -> Void)?
-    /// The same frame as soon as its skeleton is known, before its images are made (they are all nil here) and
-    /// before `onFrame`. For a consumer that judges movement: the images (a person mask, the depth image, the colour
-    /// picture) take several milliseconds that the skeleton does not have to wait for. On the source's queue.
+    /// As soon as the skeleton is known, before the images (nil here) and `onFrame`. On the source's queue.
     public var onSkeleton: ((L2KFrame) -> Void)?
-    /// Images the local consumer wants in `onFrame` even when the receiver did not ask for them.
+    /// Wanted in `onFrame` even when the receiver does not ask for them.
     public var localWantsDepth = false
     public var localWantsColor = false
-    /// The local consumer wants `L2KFrame.depthPreview` (the raw depth map, for showing what the sensor reports).
     public var localWantsDepthPreview = false
-    /// Above 1: the local consumer also gets `L2KFrame.colorPreview`, a view this many times wider than the Kinect's.
+    /// Above 1: `L2KFrame.colorPreview` shows this many times the Kinect's view.
     public var localColorPreviewZoom: Float = 1
-    /// The local consumer's `L2KFrame.colorPreview` shows the whole camera image (for a camera that sees more than the
-    /// Kinect; replaces `localColorPreviewZoom`).
+    /// `colorPreview` shows the whole camera image (replaces `localColorPreviewZoom`).
     public var localColorPreviewFitsCamera = false
-    /// Output rate in frames per second when the receiver asks for none (CONFIG rate 0). A Kinect delivers 30. A
-    /// receiver that asks for a rate gets it (up to 120), as far as the source keeps up; images stay at 30 at most.
+    /// Frames a second when the receiver asks for none; an asked rate (up to 120) wins, images stay at 30 at most.
     public var outputRate: Double = L2K.defaultRate
-    /// Name announced to receivers.
     public var deviceName = "Lidar2Kinect"
-    /// JPEG quality used when the receiver does not ask for one.
     public var defaultJPEGQuality = 0.6
 
-    /// How often per second the local-only images (`localWants…`) are produced.
+    /// Frames a second that carry the local-only images.
     public var localRate: Double = 15
 
     private var lastOutput: TimeInterval = 0
@@ -45,9 +36,7 @@ public final class L2KSession {
     private let settingsLock = NSLock()
     private var wantedColorEnabled = true
 
-    /// Whether the camera picture (the Kinect's colour stream) may be sent to the receiver. Off: the sender no
-    /// longer offers it, so only the skeleton and the depth image leave the device. Safe to set from any thread;
-    /// takes effect at once for what is sent and within a second for what is announced.
+    /// Off: colour is not offered, so only the skeleton and depth leave the device. Thread-safe.
     public var colorEnabled: Bool {
         get { settingsLock.lock(); defer { settingsLock.unlock() }; return wantedColorEnabled }
         set {
@@ -58,7 +47,6 @@ public final class L2KSession {
         }
     }
 
-    /// The streams a source can offer, given the colour setting.
     static func capabilities(providesImages: Bool, colorEnabled: Bool) -> UInt32 {
         var capabilities = L2K.streamSkeleton | L2K.streamBody | L2K.streamDepth
         if providesImages && colorEnabled { capabilities |= L2K.streamColor }
@@ -96,7 +84,6 @@ public final class L2KSession {
         source = nil
     }
 
-    /// The skeleton rate for what the receiver wants: its CONFIG rate, else `outputRate`.
     static func frameRate(asked: UInt8, otherwise: Double) -> Double {
         asked > 0 ? min(Double(asked), 120) : otherwise
     }
@@ -104,10 +91,9 @@ public final class L2KSession {
     private func handle(_ sourceFrame: L2KSourceFrame) {
         guard let source else { return }
         let wanted = sender.wanted
-        // The receiver's game decides the play area and the standing point. Kept while no receiver is there, so a
-        // short silence does not move the player.
+        // Kept while no receiver is there, so a short silence does not move the player.
         if wanted.streams != 0 { pipeline.game = L2KGame(consumerKind: wanted.consumerKind) }
-        // Thin a faster camera down to the output rate (60 fps capture -> every second frame, unless 60 is asked for).
+        // 60 fps capture → every second frame, unless 60 is asked for.
         let rate = Self.frameRate(asked: wanted.streams != 0 ? wanted.rate : 0, otherwise: outputRate)
         if rate != requestedRate {
             requestedRate = rate
@@ -122,15 +108,13 @@ public final class L2KSession {
             "quadrant": Int(l2k_quadrant_from_up(sourceFrame.upCamera.x, sourceFrame.upCamera.y)),
             "camera": [sourceFrame.camera.fxn, sourceFrame.camera.fyn, sourceFrame.camera.cxn, sourceFrame.camera.cyn],
         ])
-        // Images at the Kinect's rate at most, whatever the skeleton's rate.
         let imagesDue = lastImages == 0 || sourceFrame.timestamp - lastImages >= (1 / L2K.defaultRate) * 0.75
         if imagesDue { lastImages = sourceFrame.timestamp }
         let sendDepth = imagesDue && wanted.streams & L2K.streamDepth != 0
         let sendColor = imagesDue && wanted.streams & L2K.streamColor != 0 && colorEnabled
-        // Images only the local consumer wants (a preview) are made at the local rate, not for every frame.
         let localDue = sourceFrame.timestamp - lastLocal >= (1 / localRate) * 0.9
         if localDue { lastLocal = sourceFrame.timestamp }
-        // The skeleton first: it goes to the receiver and to the local consumer before any image is made.
+        // The skeleton first, before any image is made (docs/reference/capture-sources.md "Delay").
         var frame = pipeline.skeletonFrame(sourceFrame, kind: source.kind)
         frame.forLocal = localDue
         if wanted.streams != 0 { sender.send(skeleton: frame.skeleton, body: wanted.streams & L2K.streamBody != 0 ? frame.body : nil) }

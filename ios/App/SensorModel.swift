@@ -5,17 +5,14 @@ import L2KKit
 import L2KShared
 import SwiftUI
 
-/// What changes with every picture: the preview, the skeleton, the status lines. Kept apart from `SensorModel` so that
-/// only the views showing these are redrawn 15 times a second. With everything in one object the whole page was
-/// redrawn at that rate, and the camera menu, rebuilt under the finger, did not take a choice.
+/// What changes with every picture, kept apart from `SensorModel` so only the views showing it redraw 15 times
+/// a second (a whole-page redraw rebuilt the camera menu under the finger).
 @MainActor
 final class LiveState: ObservableObject {
     @Published var preview: CGImage?
     @Published var skeleton: l2k_skeleton_frame?
-    /// The skeletons as the camera sees them (before the fit / the normalising), for drawing over the camera's own
-    /// picture; nil while the picture shown is one made for the game.
+    /// The skeletons as the camera sees them; nil while the picture shown is one made for the game.
     @Published var pictureSkeleton: l2k_skeleton_frame?
-    /// The part of the camera picture the game's images show.
     @Published var gameView = L2KGameView.identity
     /// The zoom of the picture currently shown (the depth preview is never zoomed).
     @Published var shownZoom: CGFloat = 1
@@ -28,7 +25,6 @@ final class LiveState: ObservableObject {
 
 @MainActor
 final class SensorModel: ObservableObject {
-    /// The per-picture state (see `LiveState`).
     let live = LiveState()
 
     enum SourceChoice: String, CaseIterable, Identifiable {
@@ -92,22 +88,17 @@ final class SensorModel: ObservableObject {
     @Published var sourceError: String?
     @Published var senderStatus = L2KSender.Status() {
         didSet {
-            // The game follows the receiver (its consumer kind); it stays when the receiver goes, so the play area
-            // does not change under a player during a short silence.
+            // Kept when the receiver goes, so the play area does not change under a player during a short silence.
             if senderStatus.state == .streaming {
                 let fed = L2KGame(consumerKind: senderStatus.consumerKind)
                 if fed != game { game = fed }
             }
         }
     }
-    /// The game the skeleton is meant for: the connected receiver's (DanceAround for windows/vp4u), else the last one,
-    /// else Dance Evolution (-l2kGame 1: DanceAround until a receiver says otherwise). The session applies the same
-    /// choice to the pipeline itself.
+    /// The connected receiver's game, else the last one, else Dance Evolution (-l2kGame 1: DanceAround).
     @Published private(set) var game: L2KGame
-    /// Frames per second the source can deliver as it runs now (the camera's rate).
     var sourceFrameRate: Double { session.source?.maxFrameRate ?? L2K.defaultRate }
     @Published var receivers: [L2KDiscovery.Receiver] = []
-    /// The colour preview shows the camera's whole view, not only the part the Kinect's image covers.
     private var showsWholeCamera = false
     @Published var recording: L2KRecorder.State = .idle
     @Published var host: String { didSet { UserDefaults.standard.set(host, forKey: "l2kHost") } }
@@ -115,13 +106,12 @@ final class SensorModel: ObservableObject {
 
     /// The sources this device can run (the test figure always; the camera sources never in the simulator).
     let availableSources: [SourceChoice]
-    /// What ARKit supports on this device, for the diagnostics card.
     let deviceSupport: [(label: String, supported: Bool)]
     var cameraAvailable: Bool { availableSources.count > 1 }
     private let session = L2KSession()
     private let discovery = L2KDiscovery()
-    /// The camera-only sources (ultra-wide, front) run their camera at 60 frames a second: less delay, often less view.
-    /// Until it is chosen by hand it is on for a camera that shows as much at 60 as at 30 (`fastCameraKeepsView`).
+    /// Camera-only sources at 60 fps: less delay, often less view. Until chosen by hand, on for a camera that shows
+    /// as much at 60 as at 30 (`fastCameraKeepsView`).
     @Published var fastCamera: Bool {
         didSet {
             guard fastCamera != oldValue, !followingCamera else { return }
@@ -129,7 +119,6 @@ final class SensorModel: ObservableObject {
             if started, sourceChoice == .ultrawide || sourceChoice == .front { startSource() }
         }
     }
-    /// The chosen camera loses no view at 60 frames a second.
     @Published private(set) var fastCameraKeepsView = false
     private var followingCamera = false
 
@@ -145,7 +134,6 @@ final class SensorModel: ObservableObject {
         #endif
     }
 
-    /// The faster camera's setting for the chosen source: the stored choice, else on when it costs no view.
     private func followCamera() {
         fastCameraKeepsView = Self.fastCameraKeepsView(sourceChoice)
         followingCamera = true
@@ -161,7 +149,6 @@ final class SensorModel: ObservableObject {
         var sources: [SourceChoice] = []
         #if targetEnvironment(simulator)
         deviceSupport = []
-        // -l2kFakeSources 1: list the camera choices (each runs the test figure), to try the controls in the simulator.
         if defaults.bool(forKey: "l2kFakeSources") { sources = [.lidar, .ultrawide, .front, .arkit] }
         #else
         if VisionDepthSource.isSupported { sources.append(.lidar) }
@@ -172,27 +159,25 @@ final class SensorModel: ObservableObject {
         #endif
         sources.append(.synthetic)
         availableSources = sources
-        // Launch arguments (also plain defaults): -l2kSource lidar|ultrawide|front|arkit|synthetic, -l2kHost, -l2kPort, -l2kPlayers, -l2kAutoConnect 1
-        // Default: the first camera source the device supports (LiDAR depth before 3D body tracking).
+        // Default: the first camera source the device supports. Launch arguments: ios/README.md.
         let wanted = SourceChoice(rawValue: defaults.string(forKey: "l2kSource") ?? "")
         sourceChoice = wanted.flatMap { sources.contains($0) ? $0 : nil } ?? sources[0]
         host = defaults.string(forKey: "l2kHost") ?? ""
         port = defaults.string(forKey: "l2kPort") ?? String(L2K.defaultPort)
         players = max(1, defaults.integer(forKey: "l2kPlayers"))
-        previewMode = PreviewMode(rawValue: defaults.string(forKey: "l2kPreview") ?? "") ?? .color // -l2kPreview depth
-        upperBodyOnly = defaults.bool(forKey: "l2kUpperBody") // also a launch argument: -l2kUpperBody 1
-        keepPlayer = defaults.object(forKey: "l2kKeepPlayer") as? Bool ?? true // -l2kKeepPlayer 0
-        sendColor = defaults.object(forKey: "l2kSendColor") as? Bool ?? true // -l2kSendColor 0
-        normalize = defaults.bool(forKey: "l2kNormalize") // -l2kNormalize 1
-        normalizePlayers = defaults.object(forKey: "l2kNormalizePlayers") as? Int ?? 1 // -l2kNormalizePlayers 2
-        fitPlayArea = defaults.object(forKey: "l2kFitArea") as? Bool ?? true // -l2kFitArea 0
-        game = L2KGame(rawValue: Int32(defaults.integer(forKey: "l2kGame"))) ?? .danceEvolution // -l2kGame 1: DanceAround
+        previewMode = PreviewMode(rawValue: defaults.string(forKey: "l2kPreview") ?? "") ?? .color
+        upperBodyOnly = defaults.bool(forKey: "l2kUpperBody")
+        keepPlayer = defaults.object(forKey: "l2kKeepPlayer") as? Bool ?? true
+        sendColor = defaults.object(forKey: "l2kSendColor") as? Bool ?? true
+        normalize = defaults.bool(forKey: "l2kNormalize")
+        normalizePlayers = defaults.object(forKey: "l2kNormalizePlayers") as? Int ?? 1
+        fitPlayArea = defaults.object(forKey: "l2kFitArea") as? Bool ?? true
+        game = L2KGame(rawValue: Int32(defaults.integer(forKey: "l2kGame"))) ?? .danceEvolution
         let keepsView = Self.fastCameraKeepsView(wanted.flatMap { sources.contains($0) ? $0 : nil } ?? sources[0])
         fastCameraKeepsView = keepsView
-        fastCamera = defaults.object(forKey: "l2kFastCamera") as? Bool ?? keepsView // -l2kFastCamera 0 | 1
+        fastCamera = defaults.object(forKey: "l2kFastCamera") as? Bool ?? keepsView
         session.pipeline.fitPlayArea = fitPlayArea
         session.pipeline.game = game
-        // -l2kImagesFollow 0: the game's images are always the middle of the camera picture, as before 0.9.2
         session.pipeline.imagesFollowSkeleton = defaults.object(forKey: "l2kImagesFollow") == nil || defaults.bool(forKey: "l2kImagesFollow")
         session.pipeline.normalize = normalize
         session.pipeline.normalizePlayers = normalizePlayers
@@ -227,7 +212,7 @@ final class SensorModel: ObservableObject {
         applyPreviewMode()
         startSource()
         if UserDefaults.standard.bool(forKey: "l2kAutoConnect"), !host.isEmpty { connect() }
-        let recordSeconds = UserDefaults.standard.double(forKey: "l2kRecord") // -l2kRecord 10: record after a 3 s delay
+        let recordSeconds = UserDefaults.standard.double(forKey: "l2kRecord")
         if recordSeconds > 0 {
             DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in self?.record(seconds: recordSeconds) }
         }
@@ -244,7 +229,7 @@ final class SensorModel: ObservableObject {
         }
     }
 
-    /// -l2kLog 1: print the status and the diagnostics every two seconds (read with `devicectl ... launch --console`).
+    /// -l2kLog 1: print the status and diagnostics every two seconds (`devicectl … launch --console`).
     private var lastLog: TimeInterval = 0
     private func logIfAsked(skeleton: l2k_skeleton_frame, rate: Double) {
         guard UserDefaults.standard.bool(forKey: "l2kLog") else { return }
@@ -290,7 +275,7 @@ final class SensorModel: ObservableObject {
         switch sourceChoice {
         case .lidar:
             let lidar = VisionDepthSource()
-            lidar.forceVisionMask = UserDefaults.standard.bool(forKey: "l2kVisionMask") // -l2kVisionMask 1
+            lidar.forceVisionMask = UserDefaults.standard.bool(forKey: "l2kVisionMask")
             source = lidar
         case .ultrawide: source = Self.cameraSource(.rearUltraWide, fast: fastCamera)
         case .front: source = Self.cameraSource(.front, fast: fastCamera)
@@ -301,7 +286,7 @@ final class SensorModel: ObservableObject {
         previewer.source = source
         previewer.context = session.pipeline.ciContext
         session.onFrame = { [previewer] frame in previewer.handle(frame) }
-        // The ultra-wide and front cameras see far more than the Kinect's image: show everything they see.
+        // They see far more than the Kinect's image: show all of it.
         showsWholeCamera = sourceChoice == .ultrawide || sourceChoice == .front
         applyPreviewMode()
         do {
@@ -316,11 +301,9 @@ final class SensorModel: ObservableObject {
     #if !targetEnvironment(simulator)
     private static func cameraSource(_ lens: UltraWideSource.Lens, fast: Bool) -> UltraWideSource {
         let defaults = UserDefaults.standard
-        UltraWideSource.formatOverride = defaults.string(forKey: "l2kFormat") // -l2kFormat 1280x720 (troubleshooting)
+        UltraWideSource.formatOverride = defaults.string(forKey: "l2kFormat")
         let source = UltraWideSource(lens: lens, captureRate: fast ? 60 : 30)
-        // -l2kVisionCamera 0: let Vision assume its own camera, as before 0.9.1 (distances about twice too large)
         source.usesCameraIntrinsics = defaults.object(forKey: "l2kVisionCamera") == nil || defaults.bool(forKey: "l2kVisionCamera")
-        // -l2kDepthModel 1: the limbs' depths as before 0.9.4 (the 3D model's towards / away choice and bone lengths)
         source.depthFromModel = defaults.bool(forKey: "l2kDepthModel")
         return source
     }
@@ -351,7 +334,6 @@ final class SensorModel: ObservableObject {
 
 /// Turns frames into preview images on the capture queue, at most 15 times per second.
 final class Previewer {
-    /// Called on the main queue.
     var onPreview: ((CGImage?, CGFloat, l2k_skeleton_frame, Double, String, [String], Float?, l2k_skeleton_frame?, L2KGameView) -> Void)?
     var context: CIContext?
     weak var source: L2KSource?
@@ -368,7 +350,6 @@ final class Previewer {
     private var shown = 0
     private var mainLate: TimeInterval = 0
 
-    /// Main queue: how many pictures reached the screen since the last call, and the longest wait for the main queue.
     func takeScreenStats() -> (shown: Int, late: TimeInterval) {
         defer { shown = 0; mainLate = 0 }
         return (shown, mainLate)
@@ -387,15 +368,13 @@ final class Previewer {
             rateStart = now
             rateCount = 0
         }
-        // Only the frames the session made a picture for (its local rate) can be shown. Showing the ones in between
-        // blanked the preview: it flashed.
+        // Only frames the session made a picture for (`forLocal`) can be shown; the others blanked the preview.
         let mode = mode
         let hasPicture = mode == .color ? (frame.color != nil || frame.colorPreview != nil) : (frame.depth != nil || frame.depthPreview != nil)
-        // While a receiver takes the colour picture, the frames in between carry that picture too but not the whole
-        // camera view made for this preview: showing them made the preview jump between the two (seen 2026-11-11).
+        // While a receiver takes colour, the frames in between carry that picture, not this preview's whole camera
+        // view: showing them made the preview jump.
         guard hasPicture, frame.forLocal else { return }
-        // Building the picture must never hold up the capture queue: it happens on its own queue, and a frame
-        // that arrives while the previous picture is still being built is not shown.
+        // Never hold up the capture queue: build on its own queue, and skip a frame that comes while one is building.
         lock.lock()
         let busy = building
         if !busy { building = true }
@@ -407,8 +386,8 @@ final class Previewer {
         previewQueue.async { [weak self] in
             var image: CGImage?
             var zoom: CGFloat = 1
-            // The camera's own picture is drawn over with the skeleton as the camera sees it; the images made for the
-            // game are framed on the skeleton that is sent (`L2KGameView`), so that one goes over them.
+            // The camera's own picture gets the skeleton as the camera sees it; images made for the game are framed on
+            // the sent skeleton, so that one goes over them.
             var camerasPicture = false
             switch mode {
             case .color:
@@ -448,8 +427,7 @@ final class Previewer {
         }
     }
 
-    /// -l2kSnapshot 1: every two seconds, write the preview picture with the skeleton drawn on it to
-    /// Documents/l2k_snapshot.jpg (for troubleshooting over the cable; nothing is written otherwise).
+    /// -l2kSnapshot 1: every two seconds, write the preview with the skeleton to Documents/l2k_snapshot.jpg.
     private var lastSnapshot: TimeInterval = 0
     private func snapshotIfAsked(_ image: CGImage, zoom: CGFloat, skeleton: l2k_skeleton_frame) {
         guard UserDefaults.standard.bool(forKey: "l2kSnapshot") else { return }
@@ -520,7 +498,6 @@ final class Previewer {
                        provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent)
     }
 
-    /// Depth as grey (near = bright), player pixels tinted by player index.
     static func depthImage(_ depth: [UInt16]) -> CGImage? {
         let width = L2K.depthWidth, height = L2K.depthHeight
         let tints: [(Float, Float, Float)] = [(1, 1, 1), (0.3, 1, 0.5), (0.4, 0.6, 1), (1, 0.8, 0.3), (1, 0.4, 0.8), (0.4, 1, 1), (1, 0.5, 0.4)]

@@ -1,16 +1,13 @@
-// A camera-only source's view: which capture format shows the most, how far the preview must zoom out to show all of
-// it, and which way the camera is mounted in the device. Pure maths, so it is tested on the Mac.
+// A camera-only source's view: the widest format, the zoom that shows all of it, the camera's mounting.
 import Foundation
 import L2KShared
 import simd
 
-/// What matters about one capture format when looking for the one with the whole view.
 public struct L2KCameraFormat: Equatable {
     public var width: Int
     public var height: Int
-    /// Horizontal field of view in degrees, as delivered (after geometric distortion correction when that is on).
+    /// Horizontal, degrees, as delivered (after distortion correction when that is on).
     public var fieldOfView: Float
-    /// The highest frame rate the format runs at.
     public var maxFrameRate: Double
 
     public init(width: Int, height: Int, fieldOfView: Float, maxFrameRate: Double) {
@@ -20,21 +17,17 @@ public struct L2KCameraFormat: Equatable {
         self.maxFrameRate = maxFrameRate
     }
 
-    /// Half the view in tangent space (a pinhole camera: half the image width over the focal length).
     var tanHalfWidth: Float { tan(fieldOfView * .pi / 360) }
     var tanHalfHeight: Float { width > 0 ? tanHalfWidth * Float(height) / Float(width) : 0 }
-    /// Vertical field of view in degrees.
+    /// Degrees.
     public var verticalFieldOfView: Float { 2 * atan(tanHalfHeight) * 180 / .pi }
-    /// How much the format sees: the area of its view in tangent space.
     var viewArea: Float { tanHalfWidth * tanHalfHeight }
 }
 
 public enum L2KCameraView {
-    /// The format that shows the most of the scene at `frameRate`: the largest view (a 4:3 format reads the whole
-    /// sensor where a 16:9 one cuts the top and the bottom off). Frames wider than `maximumWidth` pixels are left out
-    /// when smaller ones exist - 30 photo-sized frames a second are more than the detector can take. Among formats
-    /// within 2 % of the largest view, the smallest one at least `minimumWidth` pixels wide (body detection does not
-    /// need more), else the largest below that. nil for an empty list.
+    /// The format that shows the most at `frameRate` (a 4:3 format reads the whole sensor, 16:9 crops it). Frames
+    /// wider than `maximumWidth` are left out when smaller ones exist. Within 2 % of the largest view: the smallest
+    /// at least `minimumWidth` wide, else the largest below that. nil for an empty list.
     public static func widestFormat(_ formats: [L2KCameraFormat], frameRate: Double = 30, minimumWidth: Int = 1280,
                                     maximumWidth: Int = 2048) -> Int? {
         var candidates = formats.indices.filter { formats[$0].maxFrameRate >= frameRate - 0.5 && formats[$0].viewArea > 0 }
@@ -48,25 +41,22 @@ public enum L2KCameraView {
         return widest.max { (formats[$0].width, formats[$0].height) < (formats[$1].width, formats[$1].height) }
     }
 
-    /// Whether running the camera at `frameRate` costs no view: its widest format at that rate shows (within 2 %) as
-    /// much as its widest format at 30 frames a second.
+    /// Whether `frameRate` costs no view: its widest format shows, within 2 %, as much as the widest at 30.
     public static func fastFormatKeepsView(_ formats: [L2KCameraFormat], frameRate: Double = 60) -> Bool {
         guard let slow = widestFormat(formats), let fast = widestFormat(formats, frameRate: frameRate) else { return false }
         return formats[fast].maxFrameRate >= frameRate - 0.5 && formats[fast].viewArea >= formats[slow].viewArea * 0.98
     }
 
-    /// A camera that runs faster than the body detector: whether the frame taken at `time` (seconds) is one to detect
-    /// on, when the last one used was taken at `last` (nil: none yet) and `rate` detections a second are wanted. A
-    /// 60 fps camera gives every second frame; a camera at the wanted rate gives every frame, also when its frames
-    /// come a little early or late.
+    /// Whether to detect on the frame taken at `time` (s) when the last one used was taken at `last`, for `rate`
+    /// detections a second: every second frame of a 60 fps camera, every frame of one at `rate`, early or late.
     public static func usesFrame(at time: Double, last: Double?, rate: Double = 30) -> Bool {
         guard let last, rate > 0 else { return true }
         let gap = time - last
         return gap < 0 || gap >= 0.75 / rate
     }
 
-    /// How many times the Kinect's field of view a virtual image must span, around the same centre, to show the whole
-    /// camera image for a device rolled by `quadrant`. 1 when the camera sees no more than the Kinect.
+    /// How many Kinect views (around the same centre) a virtual image must span to show the whole camera image at
+    /// roll `quadrant`; 1 when the camera sees no more than the Kinect.
     public static func zoomToFit(camera: l2k_src_camera, quadrant: Int32, limit: Float = 8) -> Float {
         var cam = camera
         func source(_ un: Float, _ vn: Float) -> SIMD2<Float> {
@@ -74,7 +64,7 @@ public enum L2KCameraView {
             l2k_virtual_to_source(&cam, quadrant, un, vn, &sx, &sy)
             return SIMD2(sx, sy)
         }
-        // The mapping is affine: source = s0 + J * (virtual - 0.5).
+        // Affine: source = s0 + J * (virtual - 0.5).
         let s0 = source(0.5, 0.5)
         let jx = source(1.5, 0.5) - s0, jy = source(0.5, 1.5) - s0
         let det = jx.x * jy.y - jy.x * jx.y
@@ -88,15 +78,14 @@ public enum L2KCameraView {
         return min(max(2 * reach, 1), limit)
     }
 
-    /// The roll quadrant (see `l2k_quadrant_from_up`) for the angle, in degrees clockwise, by which the system says the
-    /// camera's frames have to be turned for a level horizon (`AVCaptureDevice.RotationCoordinator`).
+    /// The roll quadrant for the system's level angle (degrees clockwise, `RotationCoordinator`).
     public static func quadrant(forLevelAngle degrees: Float) -> Int32 {
         let turns = Int32((degrees / 90).rounded()) & 3
         return (4 - turns) & 3
     }
 
-    /// The angle (degrees clockwise, 0 ..< 360) by which frames still have to be turned for a level horizon, when the
-    /// system's level angle is `levelAngle` and the capture connection has already turned them by `applied`.
+    /// Degrees clockwise (0 ..< 360) still to turn for a level horizon, when the connection has already turned
+    /// the frames by `applied`.
     public static func remainingTurn(levelAngle: Float, applied: Float) -> Float {
         let turn = (levelAngle - applied).truncatingRemainder(dividingBy: 360)
         return turn < 0 ? turn + 360 : turn
@@ -113,29 +102,24 @@ public enum L2KCameraView {
     }
 }
 
-/// Finds out which way round a camera sits in its device.
-///
-/// Gravity comes from the motion sensors in the device's axes; where "up" is in the camera's picture then depends on
-/// how the sensor is mounted, which differs between cameras and devices (the front camera of one iPad is on a short
-/// edge, of another on a long edge). The system knows: it reports the angle that makes that camera's frames level.
-/// Whenever the device is clearly not lying flat, the roll worked out from gravity with the assumed mounting is
-/// compared with the system's; a steady disagreement is taken as the mounting being turned by that many quarter turns.
+/// Finds out which way round a camera sits in its device, from the system's level angle
+/// (docs/reference/capture-sources.md "Front camera").
 public struct L2KCameraMounting {
-    /// Quarter turns applied to the in-image part of "up" as worked out with the assumed mounting.
+    /// Applied to the in-image part of "up" worked out with the assumed mounting.
     public private(set) var quarterTurns: Int32 = 0
-    /// Frames in which the roll could be compared, and in how many of them the two agreed (after the correction).
+    /// Frames compared, and how many agreed (after the correction).
     public private(set) var compared = 0, agreed = 0
     private var candidate: Int32 = 0
     private var streak = 0
-    /// A different mounting has to be seen this many times in a row before it is believed.
+    /// A different mounting must be seen this many frames in a row.
     public var framesToBelieve = 15
-    /// False: only compare and count, never change the mounting (for a camera whose mounting is known to be right).
+    /// False: only compare and count (a camera whose mounting is known).
     public var adopts = true
 
     public init(adopts: Bool = true) { self.adopts = adopts }
 
-    /// Give the up vector from gravity under the assumed mounting and, when known, the system's level angle (degrees
-    /// clockwise). Returns the up vector to use.
+    /// Takes up from gravity under the assumed mounting and, when known, the system's level angle (degrees
+    /// clockwise); returns the up vector to use.
     public mutating func correct(up: SIMD3<Float>, levelAngle: Float?) -> SIMD3<Float> {
         // Only a clearly rolled device says anything: not one lying flat, and not one near a diagonal.
         if let levelAngle, simd_length(SIMD2(up.x, up.y)) > 0.5, abs(abs(up.x) - abs(up.y)) > 0.4 {

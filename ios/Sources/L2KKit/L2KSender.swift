@@ -1,5 +1,5 @@
 // The L2K1 sender: HELLO / CONFIG handshake with one receiver over UDP, then the streams it asks for.
-// Protocol rules: docs/02-wire-protocol.md. Packet bytes come from the shared C library.
+// Protocol: docs/reference/protocol.md. Packet bytes come from the shared C library.
 import Foundation
 import L2KShared
 import Network
@@ -29,7 +29,6 @@ public final class L2KSender {
         public init() {}
     }
 
-    /// What this sender announces in HELLO.
     public struct Identity {
         public var name: String
         public var capabilities: UInt32
@@ -79,7 +78,6 @@ public final class L2KSender {
 
     public init() {}
 
-    /// What the receiver asked for in its last CONFIG (nothing while not streaming).
     public var wanted: Wanted {
         lock.lock()
         defer { lock.unlock() }
@@ -95,7 +93,6 @@ public final class L2KSender {
         connect(to: .hostPort(host: NWEndpoint.Host(host), port: nwPort), label: "\(host):\(port)")
     }
 
-    /// Connect to an endpoint found by `L2KDiscovery`.
     public func connect(to endpoint: NWEndpoint, label: String) {
         queue.async { [weak self] in
             guard let self else { return }
@@ -143,26 +140,25 @@ public final class L2KSender {
         }
     }
 
-    /// Send one frame: the skeleton (and its 30-joint bodies), and the images the receiver asked for when they are
-    /// given. `depth` is 320x240 packed pixels, `jpeg` a 640x480 JPEG.
+    /// Send one frame: the skeleton (and its 30-joint bodies), and the images asked for when given. `depth` is
+    /// 320×240 packed pixels, `jpeg` a 640×480 JPEG.
     public func send(skeleton: l2k_skeleton_frame, body: l2k_body_frame? = nil, depth: [UInt16]?, jpeg: Data?) {
         transmit(skeleton: skeleton, body: body, withSkeleton: true, depth: depth, jpeg: jpeg)
     }
 
-    /// Send a frame's skeleton alone, at once - with the same frame's 30-joint bodies when the receiver takes them;
-    /// its images follow with `sendImages` when they are made. The packets and their order are those of `send` - the
-    /// skeleton only leaves earlier.
+    /// Send a frame's skeleton (and bodies, when taken) at once; `sendImages` follows. Same packets and order as
+    /// `send`: the skeleton only leaves earlier.
     public func send(skeleton: l2k_skeleton_frame, body: l2k_body_frame? = nil) {
         transmit(skeleton: skeleton, body: body, withSkeleton: true, depth: nil, jpeg: nil)
     }
 
-    /// Send the images of a frame whose skeleton went out with `send(skeleton:)`.
     public func sendImages(of skeleton: l2k_skeleton_frame, depth: [UInt16]?, jpeg: Data?) {
         guard depth != nil || jpeg != nil else { return }
         transmit(skeleton: skeleton, body: nil, withSkeleton: false, depth: depth, jpeg: jpeg)
     }
 
-    /// A BODY packet holds two tracked bodies at most (docs/02 section 4b): the others are sent as position only.
+    /// A BODY packet holds two tracked bodies at most (docs/reference/protocol.md §4b); the others go as position
+    /// only.
     static func fittingTwoTracked(_ frame: l2k_body_frame) -> l2k_body_frame {
         var frame = frame
         withUnsafeMutableBytes(of: &frame.bodies) { raw in

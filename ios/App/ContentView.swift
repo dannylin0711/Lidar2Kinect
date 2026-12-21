@@ -49,7 +49,6 @@ struct ContentView: View {
 
     // MARK: - device support
 
-    /// What ARKit reports it can do on this device: explains which sources and streams are available.
     private var supportCard: some View {
         Card(title: "This device") {
             ForEach(model.deviceSupport, id: \.label) { item in
@@ -231,10 +230,8 @@ private func number(_ value: Float) -> String {
     return text
 }
 
-/// "2.3 m"
 private func metres(_ value: Float) -> String { number(value) + " m" }
 
-/// "1.8–3.2 m"
 private func span(_ game: L2KGame) -> String { "\(number(game.playAreaNear))–\(number(game.playAreaFar)) m" }
 
 /// The camera choice. Equatable, and used with `.equatable()`: it is only rebuilt when the choice or the list changes,
@@ -258,7 +255,6 @@ private struct CameraMenu: View, Equatable {
     }
 }
 
-/// The preview picture with its caption: redrawn with every picture.
 private struct LivePreview: View {
     @ObservedObject var live: LiveState
     let depth: Bool
@@ -274,7 +270,6 @@ private struct LivePreview: View {
     }
 }
 
-/// The source's status and what it measures right now: redrawn with every picture.
 private struct LiveReadings: View {
     @ObservedObject var live: LiveState
     let normalize: Bool

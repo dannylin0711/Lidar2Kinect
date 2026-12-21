@@ -1,6 +1,4 @@
-// Capture source: ARKit body tracking on the rear camera (one body, 3D joints in metres).
-// On LiDAR devices ARKit also gives scene depth and person segmentation when the configuration
-// supports those frame semantics; what is actually available is checked at run time and reported.
+// Capture source: ARKit body tracking (one body, 3D joints in metres); depth and mask where supported.
 #if os(iOS)
 import ARKit
 import Foundation
@@ -34,8 +32,8 @@ public final class ARKitBodySource: NSObject, L2KSource, ARSessionDelegate {
         return lastDiagnostics
     }
 
-    /// ARKit skeleton joint name for each source joint the mapper takes (L2K_SRC_* index).
-    /// Hands are left out on purpose: ARKit does not track the wrist's rotation, so the mapper extends the forearm instead.
+    /// ARKit joint name for each source joint (L2K_SRC_*). No hands: ARKit does not track the wrist's rotation, so
+    /// the mapper extends the forearm.
     private static let jointNames: [(Int, String)] = [
         (Int(L2K_SRC_PELVIS), "hips_joint"),
         (Int(L2K_SRC_NECK), "neck_1_joint"),
@@ -55,15 +53,13 @@ public final class ARKitBodySource: NSObject, L2KSource, ARSessionDelegate {
         (Int(L2K_SRC_TOE_RIGHT), "right_toes_joint"),
     ]
     private static let headJointName = "head_joint"
-    /// Face joints of ARKit's skeleton, for the 30-joint body only; not every OS version need have them, so a missing
-    /// one is not reported. (The hand's joints are left out for the reason above: they follow the forearm.)
+    /// Face joints, for the 30-joint body only; an OS version may lack them, so a missing one is not reported.
     private static let faceJointNames: [(Int, String)] = [
         (Int(L2K_SRC_NOSE), "nose_joint"), (Int(L2K_SRC_EYE_LEFT), "left_eye_joint"), (Int(L2K_SRC_EYE_RIGHT), "right_eye_joint"),
     ]
-    /// ARKit's body tracking runs at 60 frames a second.
     public var maxFrameRate: Double { 60 }
-    /// Distance from ARKit's head joint (where the head pivots on the neck) to the centre of the head, metres.
-    /// An estimate to calibrate on device (docs/03 "Calibration").
+    /// From ARKit's head joint (the neck pivot) to the head's centre, metres. An estimate to calibrate on a
+    /// device (docs/reference/coordinates.md §6).
     private static let headCentreOffset: Float = 0.09
 
     /// (source joint, ARKit joint index) for the names this OS version knows; `missing` lists the others.
@@ -101,8 +97,7 @@ public final class ARKitBodySource: NSObject, L2KSource, ARSessionDelegate {
         configuration.worldAlignment = .gravity
         configuration.automaticSkeletonScaleEstimationEnabled = true
         var wanted: ARConfiguration.FrameSemantics = []
-        // Body detection itself is part of the configuration. Depth and segmentation are extras:
-        // ask only for what this device and OS say they can do together with body tracking.
+        // Ask only for the extras this device and OS support together with body tracking.
         for candidate in [ARConfiguration.FrameSemantics.personSegmentationWithDepth, .sceneDepth] where ARBodyTrackingConfiguration.supportsFrameSemantics(candidate) {
             wanted.insert(candidate)
         }

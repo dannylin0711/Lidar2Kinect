@@ -7,7 +7,7 @@ import XCTest
 @testable import L2KKit
 
 final class L2KKitTests: XCTestCase {
-    /// The Swift side reads the golden packets the C tests write (shared/tests/vectors).
+    /// Golden packets written by the C tests (shared/tests/vectors).
     func testGoldenPacketsDecode() throws {
         let vectors = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .appendingPathComponent("../../../shared/tests/vectors").standardizedFileURL
@@ -24,7 +24,6 @@ final class L2KKitTests: XCTestCase {
         XCTAssertEqual(tracked[0].skeleton.position(of: .head).z, 2.0 + 3.0 / 128.0)
         XCTAssertEqual(frame.slots[4].state, UInt8(L2K_SKELETON_POSITION_ONLY))
 
-        // the 30-joint body packet
         let bodyPacket = try Data(contentsOf: vectors.appendingPathComponent("body.bin"))
         var body = l2k_body_frame()
         XCTAssertEqual(bodyPacket.withUnsafeBytes { l2k_decode_body($0.bindMemory(to: UInt8.self).baseAddress, $0.count, &body) }, 0)
@@ -68,7 +67,7 @@ final class L2KKitTests: XCTestCase {
         XCTAssertGreaterThan(depth.filter { l2k_depth_player($0) == 1 }.count, 1500)
         XCTAssertGreaterThan(depth.filter { l2k_depth_player($0) == 2 }.count, 1500)
 
-        // Colour: 640x480, mirrored. The source marks its top-left corner red, so the red mark is top-RIGHT here.
+        // The source marks its top-left corner red; mirrored, it is top-right here.
         let color = try XCTUnwrap(frame.color)
         XCTAssertEqual(color.extent, CGRect(x: 0, y: 0, width: 640, height: 480))
         var pixels = [UInt8](repeating: 0, count: 640 * 480 * 4)
@@ -88,9 +87,7 @@ final class L2KKitTests: XCTestCase {
         XCTAssertLessThan(jpeg.count, 200_000)
     }
 
-    /// 2D joints + a depth map give back the 3D joints they came from, in the camera space the C mapper expects.
     func testDepthLiftRecoversTheBody() throws {
-        // a camera like the phone's wide camera, principal point slightly off-centre
         let camera = l2k_src_camera(fxn: 0.78, fyn: 1.04, cxn: 0.51, cyn: 0.49)
         var truth = l2k_src_body()
         l2k_synth_body(0.4, 0, 1, &truth)
@@ -118,7 +115,7 @@ final class L2KKitTests: XCTestCase {
                 }
             }
         }
-        // one more joint that falls on the wall: the right toe, off the body
+        // a joint on the wall, off the body
         joints.append(DepthLiftJoint(source: Int(L2K_SRC_TOE_RIGHT), u: 0.05, v: 0.05, radius: radius))
 
         var body = l2k_src_body()
@@ -163,7 +160,6 @@ final class L2KKitTests: XCTestCase {
         XCTAssertFalse(b.jointStates.contains(UInt8(L2K_JOINT_NOT_TRACKED)))
     }
 
-    /// Upper-body mode through the pipeline: half a body is tracked, complete, and flagged.
     func testUpperBodyMode() throws {
         let source = SyntheticSource(players: 1)
         var frame = source.frame(at: 0.5, timestamp: 10)
@@ -188,8 +184,7 @@ final class L2KKitTests: XCTestCase {
         XCTAssertGreaterThan(try XCTUnwrap(upper.depth).filter { l2k_depth_player($0) == 1 }.count, 1500)
     }
 
-    /// Vision answers in the upright image; the source needs buffer coordinates. A QR code drawn at a known place in
-    /// the buffer must come back at that place for every device roll (this pins the orientation <-> conversion pair).
+    /// A QR code drawn at a known place in the buffer comes back there for every roll.
     func testVisionPointsComeBackInBufferCoordinates() throws {
         let width = 640, height = 480
         let target = (u: Float(0.30), v: Float(0.70)) // buffer coordinates, origin top-left
@@ -220,7 +215,6 @@ final class L2KKitTests: XCTestCase {
         }
     }
 
-    /// The zoomed-out preview shows the Kinect's own image as its central part.
     func testZoomedColourPreview() throws {
         let source = SyntheticSource(players: 1)
         let pipeline = L2KPipeline()
@@ -237,15 +231,12 @@ final class L2KKitTests: XCTestCase {
         // The source's red corner mark sits at the Kinect image's top-right corner: now the inner frame's (480, 120).
         XCTAssertGreaterThan(red(478, 122), 200)
         XCTAssertLessThan(green(478, 122), 60)
-        // Outside the source image (this source is exactly as wide as the Kinect) there is nothing: black.
+        // Outside the source image: black.
         XCTAssertEqual(red(100, 60), 0)
         XCTAssertEqual(red(600, 440), 0)
-        // Inside, the picture.
         XCTAssertGreaterThan(red(320, 240), 10)
     }
 
-    /// The capture format with the whole view: the 4:3 one that reads the whole sensor, not a 16:9 crop of it, and
-    /// not a bigger frame than body detection needs.
     func testWidestFormatIsTheWholeSensor() {
         let formats = [
             L2KCameraFormat(width: 1280, height: 720, fieldOfView: 105, maxFrameRate: 60),
@@ -259,7 +250,7 @@ final class L2KKitTests: XCTestCase {
         ]
         XCTAssertEqual(L2KCameraView.widestFormat(formats), 4)
         XCTAssertEqual(formats[4].verticalFieldOfView, 88.7, accuracy: 0.2)
-        XCTAssertEqual(formats[0].verticalFieldOfView, 72.5, accuracy: 0.2) // the old 1280x720 choice
+        XCTAssertEqual(formats[0].verticalFieldOfView, 72.5, accuracy: 0.2)
         // Nothing wide is big enough: the largest of the widest.
         XCTAssertEqual(L2KCameraView.widestFormat([formats[2], L2KCameraFormat(width: 1024, height: 768, fieldOfView: 105, maxFrameRate: 30)]), 1)
         // The whole sensor only comes photo-sized (4032 wide): a smaller frame with less view is taken instead ...
@@ -271,9 +262,8 @@ final class L2KKitTests: XCTestCase {
         XCTAssertNil(L2KCameraView.widestFormat([]))
     }
 
-    /// A 60 fps camera: the widest view among the formats that run that fast, and every second frame is detected on.
     func testFastCameraFormatAndFrames() {
-        // the iPhone 17 Pro's front camera (read on the device, 2026-11-11)
+        // the iPhone 17 Pro's front camera (read on the device)
         let front = [
             L2KCameraFormat(width: 640, height: 480, fieldOfView: 84.1, maxFrameRate: 60),
             L2KCameraFormat(width: 960, height: 540, fieldOfView: 84.1, maxFrameRate: 30),
@@ -286,7 +276,7 @@ final class L2KKitTests: XCTestCase {
         XCTAssertEqual(front[2].verticalFieldOfView, 68.1, accuracy: 0.2)
         XCTAssertFalse(L2KCameraView.fastFormatKeepsView(front)) // 84° × 68° instead of 84° × 84°
         XCTAssertFalse(L2KCameraView.fastFormatKeepsView([front[1], front[3], front[4]])) // nothing runs at 60
-        // the iPad Pro 11" (M2) front camera (read on the device, 2026-11-22): the whole view at both rates
+        // the iPad Pro 11" (M2) front camera (read on the device): the whole view at both rates
         let pad = [
             L2KCameraFormat(width: 1280, height: 720, fieldOfView: 106.8, maxFrameRate: 60),
             L2KCameraFormat(width: 1440, height: 1080, fieldOfView: 101.4, maxFrameRate: 60),
@@ -316,8 +306,7 @@ final class L2KKitTests: XCTestCase {
         XCTAssertEqual(usedOf([10, 0, 1.0 / 30]), [0, 1, 2])
     }
 
-    /// The skeleton is handed on before the images: `onSkeleton` comes first, with no image and the same skeleton,
-    /// and a person mask that costs time is only made when an image wants it.
+    /// `onSkeleton` first, without images; a costly mask is made only when an image wants it.
     func testSkeletonBeforeImages() throws {
         let session = L2KSession()
         session.localWantsDepth = true
@@ -374,15 +363,12 @@ final class L2KKitTests: XCTestCase {
         pipeline.addImages(to: &frame, from: source, wantDepth: true, wantColor: false, playersOnly: false)
         XCTAssertEqual(made, 1)
         XCTAssertNotNil(frame.depth)
-        // `process` is the two halves
         let whole = pipeline.process(source, kind: UInt8(L2K_SOURCE_VISION_3D), wantDepth: true, wantColor: false, playersOnly: false)
         XCTAssertEqual(made, 2)
         XCTAssertEqual(whole.depth, frame.depth)
     }
 
-    /// The whole-view preview: just wide enough for the camera image, for every roll of the device.
     func testPreviewZoomShowsTheWholeCamera() throws {
-        // A 4:3 camera 105 degrees wide, centred.
         let tanH = tan(Float(105) * .pi / 360), tanV = tanH * 3 / 4
         let camera = l2k_src_camera(fxn: 0.5 / tanH, fyn: 0.5 / tanV, cxn: 0.5, cyn: 0.5)
         var cam = camera
@@ -408,7 +394,6 @@ final class L2KKitTests: XCTestCase {
         // The synthetic source is exactly as wide as the Kinect: nothing to zoom out for.
         let source = SyntheticSource(players: 1)
         XCTAssertEqual(L2KCameraView.zoomToFit(camera: source.frame(at: 0, timestamp: 1).camera, quadrant: 0), 1, accuracy: 0.01)
-        // And through the pipeline: the fit replaces the fixed zoom.
         let pipeline = L2KPipeline()
         var frame = source.frame(at: 0.2, timestamp: 1)
         frame.camera = camera
@@ -417,7 +402,6 @@ final class L2KKitTests: XCTestCase {
         XCTAssertEqual(out.colorPreviewZoom, 2.33, accuracy: 0.05)
     }
 
-    /// The system's level angle as a roll quadrant, and a camera that is mounted another way round than assumed.
     func testCameraMountingFromTheLevelAngle() {
         XCTAssertEqual(L2KCameraView.quadrant(forLevelAngle: 0), 0)
         XCTAssertEqual(L2KCameraView.quadrant(forLevelAngle: 90), 3)  // an iPhone in portrait: the buffer's left is up
@@ -426,7 +410,6 @@ final class L2KKitTests: XCTestCase {
         XCTAssertEqual(L2KCameraView.quadrant(forLevelAngle: 360), 0)
         XCTAssertEqual(l2k_quadrant_from_up(-1, 0), 3)
 
-        // Mounted as assumed: nothing changes.
         var mounting = L2KCameraMounting()
         let portrait = simd_normalize(SIMD3<Float>(-0.95, 0.05, 0.3))
         for _ in 0..<40 { XCTAssertEqual(mounting.correct(up: portrait, levelAngle: 90), portrait) }
@@ -468,7 +451,6 @@ final class L2KKitTests: XCTestCase {
         XCTAssertEqual(mounting.compared, 40)
     }
 
-    /// The game's images are framed on the skeleton that is sent.
     func testGameViewFollowsTheSentSkeleton() throws {
         // The fit: picture points that are the sent points 1.6 times as spread around another centre.
         let sent: [SIMD2<Float>] = [SIMD2(160, 40), SIMD2(140, 90), SIMD2(182, 92), SIMD2(150, 200), SIMD2(171, 198), SIMD2(120, 120)]
@@ -500,9 +482,8 @@ final class L2KKitTests: XCTestCase {
             }
         }
 
-        // Through the pipeline: a player 1.2 m in front of a level camera, normalised to the game's 2.5 m. The images
-        // have to show more than the Kinect's own view (the player is drawn smaller), and the player mask has to lie
-        // on the skeleton that is sent.
+        // A player 1.2 m in front of a level camera, normalised to 2.5 m: the images show more than the Kinect's own
+        // view, and the player mask lies on the sent skeleton.
         let pipeline = L2KPipeline()
         pipeline.normalize = true
         var body = l2k_src_body()
@@ -559,7 +540,6 @@ final class L2KKitTests: XCTestCase {
         XCTAssertTrue(frame.gameView.isIdentity)
     }
 
-    /// The picture for Vision: its two fixed sizes, and where the camera image sits in it.
     func testVisionCanvasLayout() {
         // 4:3 camera, device upright in landscape: a wide picture, the image as high as the picture.
         var layout = VisionCanvasLayout(bufferWidth: 1920, bufferHeight: 1440, quadrant: 0)
@@ -575,7 +555,7 @@ final class L2KKitTests: XCTestCase {
             XCTAssertEqual([layout.width, layout.height], [720, 1280])
             XCTAssertEqual(layout.content, CGRect(x: 0, y: 280, width: 720, height: 720))
         }
-        // The 16:9 camera of before 0.9: the picture is the whole image, as Vision saw it then.
+        // The old 16:9 camera format: the picture is the whole image.
         layout = VisionCanvasLayout(bufferWidth: 1280, bufferHeight: 720, quadrant: 3)
         XCTAssertEqual(layout.content, CGRect(x: 0, y: 0, width: 720, height: 1280))
 
@@ -598,8 +578,7 @@ final class L2KKitTests: XCTestCase {
         }
     }
 
-    /// The drawn picture agrees with the layout: a mark in the camera buffer lands where `bufferPoint` says it came from,
-    /// for every roll (this ties Core Image's turning of the buffer to the turning Vision's answers are mapped back with).
+    /// A mark in the buffer lands where `bufferPoint` says, for every roll.
     func testVisionCanvasDrawsWhereTheLayoutSays() throws {
         let width = 400, height = 300
         var made: CVPixelBuffer?
@@ -641,8 +620,7 @@ final class L2KKitTests: XCTestCase {
         }
     }
 
-    /// With a picture of a person (L2K_TEST_IMAGE): the camera detector survives the device being turned between
-    /// portrait and landscape and a square camera, and Vision works with the focal length it is given.
+    /// A picture of a person (L2K_TEST_IMAGE) through turns and formats; Vision uses the focal length given.
     func testCameraDetectorOnAPictureThroughTurnsAndFormats() throws {
         guard let path = ProcessInfo.processInfo.environment["L2K_TEST_IMAGE"] else { throw XCTSkip("no L2K_TEST_IMAGE") }
         let image = try XCTUnwrap(CIImage(contentsOf: URL(fileURLWithPath: path)))
@@ -711,7 +689,6 @@ final class L2KKitTests: XCTestCase {
         print("L2K-VISION hybrid " + mixed.map { String(format: "%d:(%.2f,%.2f,%.2fm,c%d)", $0.source, $0.u, $0.v, $0.depth, $0.confidence) }.joined(separator: " "))
     }
 
-    /// With the colour stream switched off the sender does not offer it and never sends it, even to a receiver that asks.
     func testColourCanBeSwitchedOff() throws {
         let always = L2K.streamSkeleton | L2K.streamBody | L2K.streamDepth
         XCTAssertEqual(L2KSession.capabilities(providesImages: true, colorEnabled: true), always | L2K.streamColor)
@@ -781,7 +758,6 @@ final class L2KKitTests: XCTestCase {
         XCTAssertEqual(offered, L2K.streamSkeleton | L2K.streamBody | L2K.streamDepth)
     }
 
-    /// Picture positions + bone lengths + "towards or away" give back the 3D body they came from.
     func testKinematicLiftRecoversTheBody() {
         let camera = l2k_src_camera(fxn: 0.38, fyn: 0.68, cxn: 0.5, cyn: 0.5) // an ultra-wide lens
         for t in [0.0, 0.4, 1.1, 1.7] {
@@ -814,8 +790,6 @@ final class L2KKitTests: XCTestCase {
         }
     }
 
-    /// 0.9.4's placement of a limb (`VisionKinematics.Placement`): parallel to the picture unless the picture shows the
-    /// bone clearly shortened, then on its ray at its length on the side the rule asks for.
     func testPlanarUnlessShortPlacement() {
         let camera = l2k_src_camera(fxn: 0.38, fyn: 0.68, cxn: 0.5, cyn: 0.5)
         func image(_ p: SIMD3<Float>) -> (Float, Float) { (camera.cxn + camera.fxn * p.x / -p.z, camera.cyn - camera.fyn * p.y / -p.z) }
@@ -863,7 +837,6 @@ final class L2KKitTests: XCTestCase {
         XCTAssertFalse(first.contains(fourth[1]))
     }
 
-    /// The sender against `L2KReceiver` on localhost: the receiver's frames carry the sender's skeletons and depth image.
     func testReceiverGetsFramesFromSender() throws {
         let receiver = L2KReceiver()
         receiver.name = "unit game"
@@ -940,7 +913,7 @@ final class L2KKitTests: XCTestCase {
         receiver.stop()
     }
 
-    /// The sender against a minimal receiver on localhost: HELLO -> CONFIG -> the requested streams arrive and decode.
+    /// HELLO → CONFIG → the requested streams arrive and decode.
     func testSenderHandshakeAndStreams() throws {
         let listener = try NWListener(using: .udp, on: .any)
         let queue = DispatchQueue(label: "test.receiver")
@@ -1034,8 +1007,7 @@ final class L2KKitTests: XCTestCase {
         listener.cancel()
     }
 
-    /// A receiver like windows/vp4u (consumer kind 5) asking for skeletons and 30-joint bodies at 60 frames a second, and
-    /// depth: it gets 60 skeletons and 60 bodies a second, the depth image at 30, DanceAround's play area is chosen.
+    /// Like windows/vp4u: 60 skeletons and 60 bodies a second, depth at 30, DanceAround's play area.
     func testDanceAroundReceiverGetsBodiesAtSixty() throws {
         let listener = try NWListener(using: .udp, on: .any)
         let queue = DispatchQueue(label: "test.receiver.vp4u")
@@ -1162,8 +1134,6 @@ final class L2KKitTests: XCTestCase {
         XCTAssertFalse(L2KCameraView.usesFrame(at: 1 + 1.0 / 60, last: 1, rate: 30))
     }
 
-    /// The receiver's game chooses the play area of the fit and the standing point of "Best position"; DanceAround is told
-    /// about one player.
     func testGameChoosesThePlayArea() {
         func body(at distance: Float, x: Float, player: Int32 = 0, players: Int32 = 1) -> l2k_src_body {
             var b = l2k_src_body()
@@ -1215,8 +1185,6 @@ final class L2KKitTests: XCTestCase {
         XCTAssertEqual(result.body.trackedBodies[0].body.position.z, 2.3, accuracy: 1e-3)
     }
 
-    /// Face points of a camera without depth: on their rays, a head's size from the head centre; nose and eyes towards
-    /// the camera, ears beside the head.
     func testFaceAroundTheHead() {
         let camera = l2k_src_camera(fxn: 0.6, fyn: 0.8, cxn: 0.5, cyn: 0.5)
         let head = VisionJoint3D(source: Int(L2K_SRC_HEAD), u: 0.5, v: 0.3, depth: 2.4)
