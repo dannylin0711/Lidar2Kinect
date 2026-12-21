@@ -50,9 +50,7 @@ int l2k_game_of_consumer(uint8_t consumer_kind) {
 
 void l2k_map_params_set_game(l2k_map_params *p, int game) {
     if (game == L2K_GAME_DANCEAROUND) {
-        /* SpineBase inside x 0.55 +- 0.9, z 2.30 +- 0.505 of the game's frame (udnappsetting.json's play area with its
-         * margin, windows/docs/vp4u-interface.md section 5), and windows/vp4u puts the phone at x 0.55, z 0: so
-         * 1.795 .. 2.805 m from the phone and 0.9 m either side. Stay 10 cm inside, as for Dance Evolution. */
+        /* the game's play area seen from vp4u's default phone place, 10 cm inside (docs/reference/games/dancearound.md section 5) */
         p->area_near = 1.90f;
         p->area_far = 2.70f;
         p->area_half_width = 0.80f;
@@ -62,7 +60,7 @@ void l2k_map_params_set_game(l2k_map_params *p, int game) {
         p->norm_spacing = 0.61f;  /* unused: the game takes one player */
         p->norm_reach = 0.40f;    /* the play area reaches 0.505 m before and behind */
     } else {
-        /* Dance Evolution (docs/01 section 8) */
+        /* Dance Evolution (docs/reference/games/dance-evolution.md section 7) */
         p->area_near = 1.90f;      /* the game accepts 1.80 .. 3.20 m: stay 10 cm inside */
         p->area_far = 3.10f;
         p->area_half_width = 1.15f; /* the game accepts +-1.25 m */

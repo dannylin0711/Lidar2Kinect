@@ -40,11 +40,11 @@ disassembling both).
 | 28 | `NuiCreateCoordinateMapperFromParameters(ULONG, void *, INuiCoordinateMapper **)` | 12 | |
 | 29 | `NuiCreateDepthFilter(LPCWSTR, DWORD, INuiDepthFilter **)` | 12 | |
 
-**Correction to docs/01 §2:** ordinal 9 is `NuiImageGetColorPixelCoordinatesFromDepthPixel`
+**Correction to docs/reference/games/dance-evolution.md §2:** ordinal 9 is `NuiImageGetColorPixelCoordinatesFromDepthPixel`
 (7 arguments, 28 bytes), not the `…AtResolution` variant (ordinal 10, 8 arguments). The game's
 call site (`0x10019cf5`) pushes exactly seven arguments, `(2, NULL, x, y, depth_mm << 3, &cx, &cy)`, and does not pop
 them (stdcall).
-The other four pairings in docs/01 are confirmed.
+The other four pairings in docs/reference/games/dance-evolution.md are confirmed.
 
 `gamekdm.dll`'s import table lists the ordinals in the order 5, 6, 20, 9, 22 (IAT
 `0x102181d4`…`0x102181e4`).
@@ -55,7 +55,7 @@ The other four pairings in docs/01 are confirmed.
 checks with `static_assert` everything the game's code reveals: `NUI_IMAGE_FRAME` = 40 bytes,
 `dwFrameNumber` at +8, `pFrameTexture` at +0x14; `NUI_SKELETON_FRAME` = 0xA68 bytes,
 `vFloorClipPlane` at +0x10; `NUI_SKELETON_DATA` = 436 bytes. The `INuiSensor` method order of
-SDK 1.8 puts every method the game calls at the offset the game calls it (docs/01 §3: 0x0c,
+SDK 1.8 puts every method the game calls at the offset the game calls it (docs/reference/games/dance-evolution.md §3: 0x0c,
 0x10, 0x14, 0x18, 0x24, 0x28, 0x38–0x4c, 0x68), and `INuiFrameTexture::LockRect` at 0x14,
 `UnlockRect` at 0x1c. The SDK's own headers were not installed; the layout of the methods the
 game never calls (between those offsets and after 0x68) comes from the documentation only.

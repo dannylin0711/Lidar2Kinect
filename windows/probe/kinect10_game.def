@@ -1,5 +1,5 @@
 ; Import library for the probe: the five functions gamekdm.dll imports, by ordinal only, exactly
-; as the game does (docs/01 2). Built with lib /def; the probe never links by name.
+; as the game does (docs/reference/games/dance-evolution.md 2). Built with lib /def; the probe never links by name.
 LIBRARY Kinect10.dll
 EXPORTS
     NuiGetSensorCount@4                                   @5  NONAME

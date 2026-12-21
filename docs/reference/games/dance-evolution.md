@@ -42,7 +42,7 @@ seated mode, no face tracking.
 | 22 | `0x102181e4` | `0x1000ebe3` in `FUN_1000ebd0` | `(callback, NULL)` at thread start, `(NULL, NULL)` at exit | `NuiSetDeviceStatusCallback` |
 
 **Confirmed 2026-11-10** against the export table of Microsoft's `Kinect10.dll` 1.8.0.595
-(`windows/docs/kinect10-exports.md`, which lists all 26 exports with their stack sizes): 5, 6, 20
+(`docs/reference/games/dance-evolution/kinect10-exports.md`, which lists all 26 exports with their stack sizes): 5, 6, 20
 and 22 are as above; 9 is `NuiImageGetColorPixelCoordinatesFromDepthPixel` — the 7 arguments
 pushed at `0x10019cf5` match its 28-byte stack, not the 8-argument `…AtResolution` (ordinal 10).
 The import table lists them in the order 5, 6, 20, 9, 22. A replacement DLL must export these five
@@ -149,7 +149,7 @@ it and waits on that event again. The device status callback (`0x1000ebb0`, `(hr
 unique, user)`, stdcall) does nothing but `SetEvent` on it, and only when `hr == S_OK` exactly. So
 a sensor that appears later is picked up only if the runtime calls the callback with `S_OK`.
 Observed with the replacement DLL: the game shows a sensor error while the sender is gone and
-clears it by itself after the callback (`windows/docs/no-sender.md`).
+clears it by itself after the callback (`docs/reference/games/dance-evolution/no-sender.md`).
 
 **Elevation [DLL, `0x100100d0`]:** on each skeleton frame the game builds its own up vector from
 the integer elevation angle (stored at `natal + 0x20`) rather than using `vNormalToGravity`, and
@@ -195,7 +195,7 @@ Read from `gamekdm.dll` and confirmed by running the DLL's own functions under U
 - Other constants set by `FUN_100e4a80` (2.44 m, 1.3 m, 2.65 m, 2.0 m) are not used by the
   candidate test; their use is not traced.
 
-Consequences for the translation layer (`docs/03` §4, "Play area"): a player standing nearer
+Consequences for the translation layer (`docs/reference/coordinates.md` §4, "Play area"): a player standing nearer
 than 1.8 m is never taken on; a player in the 15 cm band between the two slacks is kept but, after
 any dropout longer than the sender's hold, cannot come back; and a floor height that disagrees with
 the body (hip not within 0–2 m of it) removes the player just as well.
@@ -205,7 +205,7 @@ the body (hip not within 0–2 m of it) removes the player just as well.
 1. ~~Export ordinals of the real `Kinect10.dll`~~ — **resolved 2026-11-10** (§2; ordinal 9 corrected).
 2. ~~Whether `l2k_smoother_apply` matches the real DLL's `NuiTransformSmooth`~~ — **resolved
    2026-11-10: it does**, to float precision, on 5 parameter sets with noise and jumps
-   (`windows/docs/smoothing.md`).
+   (`docs/reference/games/dance-evolution/smoothing.md`).
 3. What the game does with the depth and colour textures on screen, and whether it needs depth
    outside the player pixels. — port RE (shaders `gesture_depth`, `NatalCameraObjectRender…`).
 4. The quaternion applied to the joints (tilt compensation?) and how the judgement uses joint
@@ -218,4 +218,4 @@ the body (hip not within 0–2 m of it) removes the player just as well.
    the maximum *upward* tilt (observed), while the cabinet's Kinect is about 2 m up (Danny),
    mounted tilted down: most likely RESET lifts the sensor 27° above the mount's direction and the
    game prints the angle reached. The mount angle is not confirmed. —
-   `windows/docs/skeleton-panel.md`.
+   `docs/reference/games/dance-evolution/skeleton-panel.md`.

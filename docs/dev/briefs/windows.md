@@ -6,11 +6,11 @@ that can be read from the repository or from the game's files you should read yo
 
 ## DanceAround: what the Apple side added (2026-11-26) — read this first if you work on `vp4u`
 
-**Done on the Windows side (2026-11-26, `windows/STATUS.md` "(2)"):** steps 1–5 below — kind 5,
+**Done on the Windows side (2026-11-26, `docs/dev/log-windows.md` "(2)"):** steps 1–5 below — kind 5,
 rate 60, SKELETON + BODY with the SKELETON fallback, `shared/` built and tested with MSVC.
 
 The asks 2–4 of `ios/CLAUDE.md` are done in `shared/` and the app (0.10.0), in the layout you proposed;
-`docs/04-status.md` "2026-11-26 (2)" has the details and what was verified. All additions: version 1,
+`docs/dev/log.md` "2026-11-26 (2)" has the details and what was verified. All additions: version 1,
 existing golden packets unchanged, `body.bin` new. Nothing in `windows/` was touched. Until vp4u adopts them
 it keeps getting exactly what it gets today.
 
@@ -23,7 +23,7 @@ What is new in `shared/`:
   up to that rate (60 needs its "Faster camera" on for the camera-only sources); images stay at 30.
 - BODY: `L2K_PKT_BODY` 0x13, `L2K_STREAM_BODY` 0x8, `l2k_body_frame` / `l2k_body` with
   `L2K_BODY_JOINT_COUNT` 30 in vp4u's joint order (`L2K_BODY_*` = your `VP4U_*`), `l2k_encode_body` /
-  `l2k_decode_body` (`docs/02` §4b). Same header, space, slots, ids and states as SKELETON; same
+  `l2k_decode_body` (`docs/reference/protocol.md` §4b). Same header, space, slots, ids and states as SKELETON; same
   `frame_number` as the SKELETON frame it goes with, sent right after it.
 - `l2k_body_frame_from_skeleton(&skeleton_frame, &body_frame)`: the 30 joints from a SKELETON frame, with
   the derived joints of your `vp4u_map.cpp` (same formulas and constants, now in `l2k_map.c`, using the
@@ -48,7 +48,7 @@ Suggested steps for `windows/vp4u` (your call):
 4. The dispatcher already turns every new frame into one pose frame, so 60 a second needs no change there;
    the "pose frames/s" log line will show it.
 5. Build `shared/` with MSVC (x86 and x64) and run `test_l2k` (1470 checks on macOS): **not yet built with
-   MSVC**. Then `windows/STATUS.md` and a line in `docs/04-status.md`.
+   MSVC**. Then `docs/dev/log-windows.md` and a line in `docs/dev/log.md`.
 
 ## What this project is
 
@@ -72,17 +72,17 @@ Windows side exists yet, and **the shared code has never been compiled on Window
 
 | File | Why |
 |---|---|
-| `README.md`, `docs/00-overview.md` | the parts and how they fit |
-| `docs/01-dea-kinect-surface.md` | **the specification of your work**: every Kinect call the game makes, with arguments, addresses in `gamekdm.dll`, the event and status behaviour it depends on, and what is still unverified |
-| `docs/02-wire-protocol.md` | the packets you receive |
-| `docs/03-virtual-kinect.md` | units, axes, image conventions of the data |
+| `README.md`, `docs/guide/how-it-works.md` | the parts and how they fit |
+| `docs/reference/games/dance-evolution.md` | **the specification of your work**: every Kinect call the game makes, with arguments, addresses in `gamekdm.dll`, the event and status behaviour it depends on, and what is still unverified |
+| `docs/reference/protocol.md` | the packets you receive |
+| `docs/reference/coordinates.md` | units, axes, image conventions of the data |
 | `shared/include/l2k/*.h` | the C API you link: decoding, reassembly, depth codec, smoothing, a synthetic figure |
 | `shared/tools/l2k_dump.c` | a complete receiver in 250 lines — the model for yours |
 | `CLAUDE.md` | rules for changing anything in `shared/` |
 
 ## Facts you can rely on, and facts you must check
 
-Established from the game's DLL (details and addresses in `docs/01`):
+Established from the game's DLL (details and addresses in `docs/reference/games/dance-evolution.md`):
 
 - `gamekdm.dll` is a **32-bit** DLL. Everything you build that loads into the game is x86.
 - It imports exactly five functions from `Kinect10.dll`, **by ordinal**: 5, 6, 9, 20, 22.
@@ -94,11 +94,11 @@ Established from the game's DLL (details and addresses in `docs/01`):
 
 Not established — settle these before building on them:
 
-1. **Ordinal → function names.** `docs/01` §2 infers them from the call shapes. Confirm with
+1. **Ordinal → function names.** `docs/reference/games/dance-evolution.md` §2 infers them from the call shapes. Confirm with
    `dumpbin /exports` on a real 32-bit `Kinect10.dll` (Kinect for Windows Runtime v1.8 is a free
    Microsoft download; the 32-bit DLL lands in `SysWOW64`). Record the full export table: a
    replacement must put every export at its real ordinal.
-2. **Struct layouts and vtable order.** `docs/01` gives sizes and offsets seen in the game
+2. **Struct layouts and vtable order.** `docs/reference/games/dance-evolution.md` gives sizes and offsets seen in the game
    (`NUI_SKELETON_FRAME` 2664 bytes, `NUI_IMAGE_FRAME` 40 bytes, `INuiSensor` method offsets,
    `INuiFrameTexture::LockRect` at `+0x14`). Check them against the SDK's own headers with
    `static_assert`s in your code.
@@ -129,7 +129,7 @@ windows/
   spicehook/            2a: hook DLL for spice2x
   probe/                test program that uses the Kinect API the way the game does
   docs/                 your findings (export table, load order, measurements)
-  STATUS.md             your running status
+  docs/dev/log-windows.md             your running status
 ```
 
 ### Step 0 — make the shared code work on Windows
@@ -148,7 +148,7 @@ A static library with two halves:
   frame, reassembles depth and colour images (`l2k_assembler`), decodes them (depth codec D1 is
   in `shared/`; colour is JPEG — use WIC or a single-file decoder, no large dependency), and
   notices when the sender goes silent (3 s).
-- **Virtual sensor.** The `INuiSensor` object and the five flat functions, behaving as `docs/01`
+- **Virtual sensor.** The `INuiSensor` object and the five flat functions, behaving as `docs/reference/games/dance-evolution.md`
   §3–§6 describe: correct vtable order with `E_NOTIMPL` for what the game never calls; image
   frames through an `INuiFrameTexture` whose `LockRect` gives the pixel buffer; events set when a
   new frame is ready and reset when it is taken; a frame-end event each frame; `NuiStatus` and
@@ -166,7 +166,7 @@ so the game's player silhouette still works.
 ### Step 2 — the probe
 
 A small x86 program that drives the Kinect API exactly as the game does — same imports by
-ordinal, same call order, same events and waits (`docs/01` §3–§4) — and prints what it receives.
+ordinal, same call order, same events and waits (`docs/reference/games/dance-evolution.md` §3–§4) — and prints what it receives.
 It must run against your replacement DLL, and against Microsoft's DLL if a real Kinect is
 present. It is how you prove compatibility without the game, and it is the regression test.
 
@@ -202,8 +202,8 @@ over 2b on Danny's setup. If it adds nothing, say so rather than building it for
   game's files, or decompiled game code into the repository.**
 - Do not modify the game's files. Replacing or adding a DLL beside them is the whole mechanism.
 - Do not edit `ios/`. Changes to `shared/` follow `CLAUDE.md`: code, tests, golden packets and
-  documents together, with a note in `docs/04-status.md`.
-- If a fact about the game matters, read it from `gamekdm.dll` (the addresses in `docs/01` tell
+  documents together, with a note in `docs/dev/log.md`.
+- If a fact about the game matters, read it from `gamekdm.dll` (the addresses in `docs/reference/games/dance-evolution.md` tell
   you where) or observe it in the running game. Do not ship a guessed behaviour; if something
   cannot be established, leave it switched off and write it down.
 
@@ -211,11 +211,11 @@ over 2b on Danny's setup. If it adds nothing, say so rather than building it for
 
 1. `shared` tests pass on Windows; golden packets match.
 2. The probe receives skeleton, depth and colour from `l2k_fake_sender` through your DLL at
-   30 fps, with events and status behaving as `docs/01` requires.
+   30 fps, with events and status behaving as `docs/reference/games/dance-evolution.md` requires.
 3. The game, started with spice2x and the replacement DLL, runs a song driven by
    `l2k_fake_sender` with no sensor error.
-4. `windows/STATUS.md` says, for each item above: done or not, how it was verified, what was
-   measured, and what remains open — including anything in `docs/01` §7 you resolved or
-   contradicted. Corrections to `docs/01` go into that document too.
+4. `docs/dev/log-windows.md` says, for each item above: done or not, how it was verified, what was
+   measured, and what remains open — including anything in `docs/reference/games/dance-evolution.md` §7 you resolved or
+   contradicted. Corrections to `docs/reference/games/dance-evolution.md` go into that document too.
 
 The end-to-end test with the real iPhone app needs Danny: ask him when you reach it.

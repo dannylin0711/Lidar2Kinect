@@ -1,15 +1,6 @@
-/*
- * The part of the Kinect for Windows SDK v1 ABI (Kinect10.dll) this project implements, declared
- * from the documented interface - not copied from Microsoft's headers.
- *
- * Sources for each item:
- *  - export ordinals and stack sizes: dumpbin of Kinect10.dll 1.8.0.595 (windows/docs/kinect10-exports.md)
- *  - vtable offsets, struct sizes and offsets the game uses: gamekdm.dll (docs/01)
- *  - everything else: the SDK documentation; checked where possible by the static_asserts below.
- *
- * 32-bit only. Interfaces are C++ classes with only virtual __stdcall methods and no virtual
- * destructor, which MSVC lays out exactly like a COM vtable.
- */
+/* The slice of the Kinect SDK 1.x ABI (Kinect10.dll, 32-bit) the game uses, declared from the documentation and
+ * the game's code, not copied from Microsoft's headers (docs/reference/games/dance-evolution.md,
+ * dance-evolution/kinect10-exports.md). Interfaces are classes of virtual __stdcall methods: a COM vtable. */
 #ifndef L2KW_NUI_ABI_H
 #define L2KW_NUI_ABI_H
 
@@ -35,7 +26,7 @@
 #define E_NUI_IMAGE_STREAM_IN_USE L2KW_NUI_E(0x0003)
 #define E_NUI_FRAME_LIMIT_EXCEEDED L2KW_NUI_E(0x0004)
 #define E_NUI_FEATURE_NOT_INITIALIZED L2KW_NUI_E(0x0005)
-#define E_NUI_NOTCONNECTED L2KW_NUI_E(0x0014)  /* the game maps this to "sensor missing" (docs/01 5) */
+#define E_NUI_NOTCONNECTED L2KW_NUI_E(0x0014)  /* the game maps this to "sensor missing" (docs/reference/games/dance-evolution.md 5) */
 #define E_NUI_NOTREADY L2KW_NUI_E(0x0015)
 #define E_NUI_NOTPOWERED L2KW_NUI_E(0x027F)
 
@@ -191,7 +182,7 @@ static const IID L2KW_IID_INuiSensor = {0x1f5e088c, 0xa8c7, 0x41d3, {0x99, 0x57,
 /* {13ea17f5-ff2e-4670-9ee5-1297a6e880d1} */
 static const IID L2KW_IID_INuiFrameTexture = {0x13ea17f5, 0xff2e, 0x4670, {0x9e, 0xe5, 0x12, 0x97, 0xa6, 0xe8, 0x80, 0xd1}};
 
-/* ---- the layout facts the game depends on (docs/01) ---- */
+/* ---- the layout facts the game depends on (docs/reference/games/dance-evolution.md) ---- */
 static_assert(sizeof(void *) == 4, "x86 only");
 static_assert(sizeof(NUI_IMAGE_FRAME) == 40, "NUI_IMAGE_FRAME is 40 bytes (gamekdm copies 5 x 8 bytes)");
 static_assert(offsetof(NUI_IMAGE_FRAME, dwFrameNumber) == 0x08, "game reads dwFrameNumber at +8");

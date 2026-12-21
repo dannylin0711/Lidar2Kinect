@@ -1,20 +1,5 @@
-/*
- * DanceAround's VisionPoseWrapper.dll, rebuilt on Lidar2Kinect: the vp4u API (version 210) fed by
- * the L2K1 receiver instead of two RealSense cameras + VisionPose.
- *
- * Threads:
- *  - receiver (core/l2kw_receiver.cpp): socket; hands every new SKELETON frame to hub_skeleton()
- *    and every new BODY frame (30 joints) to hub_body(). It asks the sender (CONFIG) for SKELETON +
- *    BODY at [vp4u] rate (60) as consumer kind L2K_CONSUMER_VP4U.
- *  - dispatcher (here): calls the game's callbacks. Each sender frame -> one pose frame, from its
- *    BODY, or from its SKELETON when the sender offers no BODY or the BODY was lost; no fresh frame
- *    for 250 ms (or no sender) -> an empty pose frame every 33 ms so the stream never stops; camera
- *    preview / calibration preview frames at 30 fps while open.
- *  - the game's threads: call the table functions.
- * Callbacks run under g_cb_cs, and the Stop / Close functions take g_cb_cs before clearing a
- * callback, so a callback is never called after its Stop returned (the C# delegate may be
- * collected then).
- */
+/* DanceAround's VisionPoseWrapper.dll on the L2K1 receiver. Threads: windows/vp4u/README.md. Callbacks run
+ * under g_cb_cs, which every Stop / Close takes before clearing one: no callback after its Stop returned. */
 #include "l2kw_base.h"
 #include "vp4u_abi.h"
 #include "vp4u_map.h"
@@ -37,7 +22,7 @@ struct Vp4uConfig {
     int video_w, video_h;
     int verbose;
     char calibration_file[MAX_PATH]; /* written so the game sees the cameras as calibrated; empty = never */
-    bool pin_d3d10warp;              /* keep D3D10Warp.dll loaded (crash workaround, docs/vp4u-interface.md §6b) */
+    bool pin_d3d10warp;              /* keep D3D10Warp.dll loaded (crash workaround, docs/reference/games/dancearound.md section 6b) */
     int rate;                        /* skeleton / body frames a second asked of the sender (CONFIG rate); 0 = its default, 30 */
     bool body;                       /* ask for the 30-joint BODY stream (else every body is made from SKELETON here) */
 };
@@ -82,9 +67,7 @@ void vp4u_config_load() {
     if (g_cfg.video_w < 16 || g_cfg.video_w > 1920) g_cfg.video_w = 480;
     if (g_cfg.video_h < 16 || g_cfg.video_h > 1920) g_cfg.video_h = 480;
     g_cfg.verbose = config().verbose;
-    /* The game's own check (StereoCameraCalibrationHelper.CalibrationIsRequired) is "the VFS file
-     * dev/nvram/stereo_cam.yml exists"; written through kamunity.dll's avs functions
-     * (docs/vp4u-interface.md §4). */
+    /* the game only checks that this VFS file exists (docs/reference/games/dancearound.md section 4) */
     GetPrivateProfileStringA("vp4u", "calibration_file", "dev/nvram/stereo_cam.yml", g_cfg.calibration_file, sizeof g_cfg.calibration_file, ini);
     if (!_stricmp(g_cfg.calibration_file, "none")) g_cfg.calibration_file[0] = 0;
     g_cfg.pin_d3d10warp = GetPrivateProfileIntA("vp4u", "pin_d3d10warp", 1, ini) != 0;
@@ -95,12 +78,8 @@ void vp4u_config_load() {
 }
 
 /* ---- compatibility: D3D10Warp.dll ----
- * The game's video playback (Media Foundation) creates and releases a WARP (software) D3D device
- * several times; on this Windows build D3D10Warp.dll can be unloaded while one of its thread-pool
- * callbacks is still queued, which then runs into the unloaded code (every crash dump of the
- * game: <Unloaded_D3D10Warp.dll>+0x1303a0 from a thread-pool thread). Keeping the DLL loaded
- * for the life of the process makes the late callback harmless. Nothing to do with poses; it lives
- * here because this is the one DLL of ours the game loads at boot. */
+ * Kept loaded so a late WARP thread-pool callback from the game's video playback cannot run into unloaded code
+ * (docs/reference/games/dancearound.md section 6b). */
 const char *pin_d3d10warp() {
     HMODULE m = NULL;
     if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_PIN, L"d3d10warp.dll", &m)) {
@@ -125,10 +104,8 @@ bool file_exists(const char *path) {
     return true;
 }
 
-/* The game's VFS (avs) through kamunity.dll, the game's own native bridge to it: GameFs.IsFileExistVfs
- * is KAMUNITY.Avs.FsLstat(path) with stat.mode == 2 (a file). kamunity's FsOpen records the handle
- * that its FsWrite / FsClose then accept, so all three come from kamunity, not from avs directly.
- * Signatures from KAMUNITY's delegates (docs/vp4u-interface.md §4). */
+/* The game's VFS through kamunity.dll's own FsOpen / FsWrite / FsClose / FsLstat
+ * (docs/reference/games/dancearound.md section 4). */
 struct AvsFs {
     int (*open)(const char *path, int flags, int mode); /* > 0: handle */
     int (*write)(int fd, const void *data, int len);
@@ -371,11 +348,8 @@ bool read_camera_height(const char *path, float *out) {
 }
 
 /* ---- dispatcher ---- */
-/* One pose frame per sender frame. With a sender that offers BODY, a frame is used when its BODY
- * arrives (straight after its SKELETON); a SKELETON whose BODY has not come within kBodyWaitUs (a
- * lost datagram) is used on its own, its 30 joints made by l2k_body_frame_from_skeleton. Frames are
- * paired by frame_number but detected by arrival counters, so a sender that restarts its numbering
- * is followed at once. */
+/* One pose frame per sender frame: from its BODY, or from its SKELETON alone when the BODY has not come within
+ * kBodyWaitUs. Paired by frame_number, detected by arrival counters, so a restarted sender is followed. */
 DWORD WINAPI dispatcher_main(void *) {
     uint32_t last_skel_seq = 0, last_body_seq = 0, sent_frame = 0;
     bool skel_pending = false, have_sent = false;
@@ -683,7 +657,7 @@ void api_StopRealtimeAnalysis() {
     glog("StopRealtimeAnalysis");
 }
 
-/* Play-video recording: nothing is recorded (phase 1, docs/vp4u-interface.md open point 4). */
+/* Play-video recording: nothing is recorded (phase 1, docs/reference/games/dancearound.md open point 4). */
 int32_t api_PrepareVideoRecording(const char *path) {
     glog("PrepareVideoRecording(%s) -> 1 (not recorded)", path ? path : "");
     return 1;

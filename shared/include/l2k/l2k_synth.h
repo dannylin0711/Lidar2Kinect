@@ -1,8 +1,4 @@
-/*
- * Lidar2Kinect shared library - synthetic test motion.
- * A deterministic dancing figure in source camera space, so that senders, receivers and tests on
- * every platform can run without a camera.
- */
+/* Lidar2Kinect - a deterministic dancing figure in source camera space, for running without a camera. */
 #ifndef L2K_SYNTH_H
 #define L2K_SYNTH_H
 
@@ -19,19 +15,13 @@ extern "C" {
 /* The synthetic camera is this high above the floor (metres). */
 #define L2K_SYNTH_CAMERA_HEIGHT 1.0f
 
-/* The sensor placed like Dance Evolution's cabinet Kinect: about 2 m above the floor (Danny,
- * 2026-11-10), pitched down so a player 2.5 m away is centred in the depth image (head at row
- * ~44, feet ~195 of 240). The tilt is chosen for framing, it is not a measured cabinet value.
- * l2k_fake_sender uses this scene. */
+/* A camera placed like Dance Evolution's cabinet Kinect, ~2 m up; the tilt centres a player 2.5 m away
+ * (chosen for framing, not measured on a cabinet). l2k_fake_sender's default scene. */
 #define L2K_SYNTH_CABINET_HEIGHT 2.0f
 #define L2K_SYNTH_CABINET_TILT (-24.0f)
 
-/* The body of player `player` (0 or 1) at time t seconds. A 1.7 m figure about 2.5 m from the
- * camera, facing it, swaying and swinging its arms; player 0 stands left of the image centre when
- * `players` is 2, in the centre when it is 1. All joints are reported tracked, hands, toes, hand
- * tips, thumbs and the face included; the head turns from side to side (+-20 degrees), which moves
- * only the face points. Seen by a level camera L2K_SYNTH_CAMERA_HEIGHT above the floor; world up is
- * L2K_SYNTH_UP_*. */
+/* Player `player` (0 or 1 of `players`) at t seconds: a 1.7 m figure 2.5 m away, every joint tracked,
+ * seen by a level camera L2K_SYNTH_CAMERA_HEIGHT up. */
 void l2k_synth_body(double t, int player, int players, l2k_src_body *out);
 
 /* The same figure seen by a camera `camera_height` metres above the floor, pitched by `tilt_deg`

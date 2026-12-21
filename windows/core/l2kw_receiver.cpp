@@ -1,8 +1,4 @@
-/*
- * The L2K1 receiver: one UDP socket, one thread. Follows shared/tools/l2k_dump.c: answer every
- * HELLO with a CONFIG for the streams the game has open, keep the newest skeleton frame,
- * reassemble and decode depth (D1 / raw) and colour (JPEG), notice when the sender goes silent.
- */
+/* The L2K1 receiver: one UDP socket, one thread; the same steps as shared/tools/l2k_dump.c. */
 #include "l2kw_base.h"
 
 #include <winsock2.h>

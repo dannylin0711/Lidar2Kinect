@@ -1,15 +1,6 @@
-/*
- * The virtual Kinect: the hub (newest data from the receiver), the INuiSensor object, its frame
- * textures, and the flat functions of Kinect10.dll. Behaviour follows docs/01 3-6:
- *  - stream and skeleton events are manual-reset; they are set when a new frame is ready and
- *    reset when it is taken (or found missing), so the game's thread does not spin;
- *  - GetNextFrame without a new frame fails with E_NUI_FRAME_NO_DATA (never with the two codes
- *    the game reads as "sensor missing");
- *  - the frame-end event is set after every frame, and at least every 100 ms while the sensor runs;
- *  - NuiStatus and the device status callback follow the sender's presence (windows/docs/no-sender.md).
- * One lock (g_cs) covers the hub and the sensor; events are set and reset under it, so a frame
- * published between "no data" and ResetEvent cannot be lost.
- */
+/* The virtual Kinect: the hub, the INuiSensor object, its frame textures and the flat Kinect10 functions.
+ * Behaviour: windows/README.md "How the virtual Kinect behaves". One lock (g_cs) covers hub and sensor, and
+ * events are set and reset under it, so a frame published between "no data" and ResetEvent is not lost. */
 #include "l2kw.h"
 
 #include <math.h>
@@ -241,7 +232,7 @@ public:
             if (!(init_flags & NUI_INITIALIZE_FLAG_USES_COLOR)) hr = E_NUI_FEATURE_NOT_INITIALIZED;
             else s = &color;
         } else {
-            hr = E_INVALIDARG; /* only what Dance Evolution opens (docs/01 3) is provided */
+            hr = E_INVALIDARG; /* only what Dance Evolution opens (docs/reference/games/dance-evolution.md 3) is provided */
         }
         if (s) {
             s->open = true;
@@ -537,8 +528,8 @@ void hub_sender_present(bool present, const SenderInfo &info) {
         g_sender.present = present;
         if (!present) g_sender_depth_us = 0;
     }
-    /* In "missing" mode the game reacts to the callback (it retries after S_OK, docs/01 5 and
-     * windows/docs/no-sender.md). In "idle" mode the sensor never goes away, so stay quiet. */
+    /* In "missing" mode the game reacts to the callback (it retries after S_OK, docs/reference/games/dance-evolution.md 5 and
+     * docs/reference/games/dance-evolution/no-sender.md). In "idle" mode the sensor never goes away, so stay quiet. */
     if (notify && config().no_sender == NO_SENDER_MISSING) notify_status(present);
     else if (notify) log("status: sender %s (idle mode: no callback)", present ? "present" : "gone");
 }
@@ -720,7 +711,7 @@ HRESULT WINAPI K_NuiCreateSensorById(const OLECHAR *id, INuiSensor **out) {
 
 HRESULT WINAPI K_NuiImageGetColorPixelCoordinatesFromDepthPixelAtResolution(int cres, int dres, const NUI_IMAGE_VIEW_AREA *, LONG x, LONG y, USHORT,
                                                                             LONG *cx, LONG *cy) {
-    /* depth and colour come from the same virtual camera: the mapping is a pure scale (docs/01 6) */
+    /* depth and colour come from the same virtual camera: the mapping is a pure scale (docs/reference/games/dance-evolution.md 6) */
     int cw = res_width(cres), dw = res_width(dres);
     if (!cx || !cy) return E_POINTER;
     if (!cw || !dw) return E_INVALIDARG;

@@ -1,12 +1,5 @@
-/*
- * Lidar2Kinect shared library - the virtual Kinect camera and its depth image.
- *
- * The virtual Kinect is a pinhole camera at the phone's camera, with the Kinect v1 depth
- * camera's nominal focal length (285.63 px at 320x240 - the constant the NUI headers use in
- * NuiTransformSkeletonToDepthImage), mirrored like Kinect images are. The colour image is the
- * same camera at twice the resolution, so depth pixel (x,y) <-> colour pixel (2x,2y).
- * See docs/03-virtual-kinect.md.
- */
+/* Lidar2Kinect - the virtual Kinect camera, its depth + player index image, and the D1 depth codec.
+ * Conventions: docs/reference/coordinates.md section 2-3. */
 #ifndef L2K_DEPTH_H
 #define L2K_DEPTH_H
 
@@ -24,21 +17,16 @@ extern "C" {
 
 /* ---- geometry between the source camera and the virtual Kinect ---- */
 
-/* The source camera's pinhole model, normalised by its image size so it applies to any buffer
- * registered to that image: fxn = fx/width, cxn = cx/width, fyn = fy/height, cyn = cy/height.
- * Image coordinates: origin top-left, x right, y down (ARKit `camera.intrinsics` convention). */
+/* The source camera's intrinsics divided by its image size (fxn = fx/width, ...); origin top-left, y down. */
 typedef struct l2k_src_camera {
     float fxn, fyn, cxn, cyn;
 } l2k_src_camera;
 
-/* "Quadrant": how the device is rolled, in quarter turns, so the virtual Kinect stays upright.
- *   0: the source image's up is up (the sensor's native landscape)   1: the image's right is up
- *   2: the image's down is up (the other landscape)                   3: the image's left is up
- * up_x / up_y: the world up direction in source camera space (x = image right, y = image up). */
+/* The device's roll in quarter turns (0 = the image's up is up, 1 = its right, 2 = its down, 3 = its left),
+ * from world up in source camera space. */
 int l2k_quadrant_from_up(float up_x, float up_y);
 
-/* Source camera space (ARKit: +x image right, +y image up, +z towards the viewer, i.e. the camera
- * looks along -z) -> Kinect skeleton space, for a point or a direction. */
+/* Source camera space -> Kinect skeleton space, for a point or a direction. */
 l2k_vec3 l2k_camera_to_kinect(l2k_vec3 p_camera, int quadrant);
 
 /* Normalised virtual image position (un,vn in 0..1, origin top-left of the mirrored Kinect image)
@@ -69,18 +57,11 @@ typedef struct l2k_depth_source {
 void l2k_depth_render(const l2k_depth_source *src, const l2k_src_camera *cam, int quadrant,
                       uint16_t *out, int out_w, int out_h);
 
-/* Draw every tracked skeleton of `frame` as a capsule figure into a depth + player index image:
- * player index = slot + 1, depth = the limb's depth. The image is cleared first unless `keep` is
- * nonzero; with `keep` the figure is composited over it (a nearer existing player pixel wins).
- * Used by synthetic sources and as the fallback when the device gives no person segmentation. */
+/* Draws every tracked skeleton as a capsule figure (player index = slot + 1). The image is cleared first unless
+ * `keep`, which composites over it (the nearer pixel wins). */
 void l2k_depth_rasterize(const l2k_skeleton_frame *frame, uint16_t *out, int w, int h, int keep);
 
-/* ---- depth codec "D1" (L2K_DEPTH_D1) ----
- * Byte stream over the pixels in row-major order, `prev` starts at 0:
- *   0x00..0x7F  run:     emit prev (op+1) times
- *   0x80..0xFE  delta:   d = op - 0xBF (-63..+63, never 0); prev += d*8 (depth +d mm, same player); emit once
- *   0xFF lo hi  literal: prev = lo | hi<<8; emit once
- * The stream must produce exactly width*height pixels. */
+/* ---- depth codec D1 (docs/reference/protocol.md section 5) ---- */
 size_t l2k_depth_d1_bound(size_t pixel_count);
 /* Returns the encoded size, or 0 if `cap` is too small. */
 size_t l2k_depth_d1_encode(const uint16_t *pixels, size_t pixel_count, uint8_t *out, size_t cap);

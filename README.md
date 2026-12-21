@@ -2,21 +2,22 @@
 
 Use an iPhone or iPad (camera + LiDAR) as the body tracker for two arcade dance games:
 
-- **Dance Evolution Arcade**: the game thinks a Kinect v1 is attached. The device sends Kinect v1
-  data: skeleton, depth + player index, colour.
-- **DanceAround**: the game thinks its two RealSense cameras and VisionPose are attached. The device
-  sends a 30-joint body at 60 frames a second. No RealSense, CUDA, TensorRT or VisionPose licence
-  is needed, so it runs on any GPU.
+- **Dance Evolution Arcade**: the game thinks a Kinect v1 is attached.
+- **DanceAround**: the game thinks its two RealSense cameras and VisionPose are attached. No
+  RealSense, CUDA, TensorRT or VisionPose licence is needed, so it runs on any GPU.
 
-The app streams over the local network (UDP 24810) to the Windows PC running the game with
-spice2x. There a replacement DLL receives the stream: `Kinect10.dll` for Dance Evolution,
-`visionposewrapper.dll` for DanceAround. The iPad port of Dance Evolution uses the same code
-in-process.
+The app tracks the player and streams the body over the local network to the Windows PC running
+the game. There a replacement DLL receives the stream and hands it to the game as if it came from
+the original sensor. The game itself is not changed.
+
+**New here?** Read [how it works](docs/guide/how-it-works.md), then [set it up](docs/guide/setup.md).
+All documentation: [docs/](docs/README.md).
 
 ## Download
 
 [Releases](https://github.com/dannylin0711/Lidar2Kinect/releases); the latest is
-[0.10.0](https://github.com/dannylin0711/Lidar2Kinect/releases/tag/v0.10.0).
+[0.10.0](https://github.com/dannylin0711/Lidar2Kinect/releases/tag/v0.10.0). What changed:
+[CHANGELOG.md](CHANGELOG.md).
 
 | File | For | Where it goes |
 |---|---|---|
@@ -24,78 +25,33 @@ in-process.
 | `Kinect10.dll` (x86) | Dance Evolution Arcade | the game's `contents\` folder, next to `spice.exe` |
 | `visionposewrapper.dll` (x64) | DanceAround | `game\dancearound_data\plugins\x86_64\`; rename the original to `visionposewrapper.dll.orig` first |
 
-Set up:
+In short: allow UDP 24810 through the Windows firewall for the game, turn on Local Network for
+the app on the phone, start the game, start the app, pick the PC. Details, where to stand and
+troubleshooting: [docs/guide/setup.md](docs/guide/setup.md).
 
-1. Allow UDP 24810 inbound through the Windows firewall for the game's executable
-   (`windows/vp4u/README.md` "Firewall"). Without it the phone seems to send nothing.
-2. On the iPhone: Settings → Privacy & Security → **Local Network** → Lidar2Kinect on.
-3. Start the game, then the app, and pick the PC.
+## State
 
-Where to stand:
-- **Dance Evolution:** 1.8–3.2 m from the phone (`docs/01-dea-kinect-surface.md` §7).
-- **DanceAround:** about 2.3 m, with the phone about 1 m up (`windows/vp4u/README.md` "Where to put
-  the phone").
+| Part | State |
+|---|---|
+| Dance Evolution | played in the game on the PC with the test sender; the app has been played with the iPad port of the game |
+| DanceAround | played in the game with the test sender (player calibration, songs to the end); not yet with the app |
+| App 0.10.0 | runs on iPhone and iPad with the LiDAR, ultra-wide and front-camera sources; 60 frames a second and the 30-joint body not yet tried on a device |
+
+What is still unknown: [docs/dev/open-questions.md](docs/dev/open-questions.md). The development
+log: [docs/dev/log.md](docs/dev/log.md).
 
 ## What is here
 
-| Folder | What | State |
-|---|---|---|
-| `shared/` | Portable C library: the wire protocol and the Kinect translation. The contract between both sides. | working, tested |
-| `ios/` | `L2KKit` (Swift) and the universal iOS / iPadOS app, `ios/Lidar2Kinect.xcodeproj`, app 0.10.0 | runs on iPhone and iPad (LiDAR, ultra-wide and front-camera sources); used to play Dance Evolution. Its 60 frames a second and the 30-joint body have not yet been tried on a device. |
-| `windows/` | Dance Evolution: `Kinect10.dll` and a spice2x hook (x86) | in the game with the test sender; see `windows/README.md`, `windows/STATUS.md` |
-| `windows/vp4u/` | DanceAround: `visionposewrapper.dll` (x64), the vp4u API 210 fed by the same stream | in the game with the test sender (player calibration, songs played to the end); not yet with the app; see `windows/vp4u/README.md` |
-| `docs/` | Overview, what the games need, protocol, conventions, status | |
+| Folder | What |
+|---|---|
+| [`shared/`](shared/README.md) | portable C library: the wire protocol and the translation into Kinect data; the contract between both sides |
+| [`ios/`](ios/README.md) | the Swift package `L2KKit` and the iPhone / iPad app |
+| [`windows/`](windows/README.md) | the receiver and `Kinect10.dll` / spice2x hook for Dance Evolution (x86) |
+| [`windows/vp4u/`](windows/vp4u/README.md) | `visionposewrapper.dll` for DanceAround (x64) |
+| [`docs/`](docs/README.md) | guide, reference, development notes |
 
-Start with `docs/00-overview.md`. The latest state is in `docs/04-status.md`.
-
-## Build and test
-
-Shared library and tools (macOS / Linux):
-
-```sh
-make -C shared test          # tests against the golden packets
-make -C shared               # also builds build/shared/l2k_dump and l2k_fake_sender
-```
-
-Swift package:
-
-```sh
-swift test
-```
-
-App:
-
-```sh
-cd ios && xcodegen generate   # only after editing project.yml
-open Lidar2Kinect.xcodeproj   # device builds need ios/Signing.xcconfig (see Signing.xcconfig.example)
-```
-
-Windows (Visual Studio 2022): Dance Evolution, 32-bit:
-
-```
-cmake -S windows -B build/windows -A Win32
-cmake --build build/windows --config Release
-ctest --test-dir build/windows -C Release --output-on-failure
-```
-
-DanceAround, 64-bit:
-
-```
-cmake -S windows/vp4u -B build/vp4u -A x64
-cmake --build build/vp4u --config Release
-ctest --test-dir build/vp4u -C Release --output-on-failure
-```
-
-Try it without a camera or a PC, with a receiver and a sender on one machine:
-
-```sh
-build/shared/l2k_dump &
-build/shared/l2k_fake_sender -n 2 -j shared/tests/vectors/testcard_640x480.jpg 127.0.0.1
-```
-
-The app in the simulator does the same with the launch arguments
-`-l2kSource synthetic -l2kHost 127.0.0.1 -l2kAutoConnect 1`. `l2k_fake_sender` also feeds either
-game in place of the phone.
+How the code fits together: [docs/reference/code-map.md](docs/reference/code-map.md). Building and
+testing on macOS and Windows: [docs/reference/building-and-testing.md](docs/reference/building-and-testing.md).
 
 ## Not included
 

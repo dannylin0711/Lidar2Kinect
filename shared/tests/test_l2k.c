@@ -1,10 +1,4 @@
-/*
- * Lidar2Kinect shared library tests. Plain C, no framework:
- *   test_l2k [vectors_dir]            run the tests, compare against the golden packets
- *   test_l2k [vectors_dir] --write    (re)write the golden packets
- * Exit code 0 = all passed. The golden packets are built from integer arithmetic only, so every
- * compiler must produce and accept the same bytes.
- */
+/* Lidar2Kinect shared library tests: test_l2k [vectors_dir] [--write]. Exit code 0 = all passed. */
 #include "l2k/l2k.h"
 
 #include <math.h>

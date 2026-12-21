@@ -1,12 +1,4 @@
-/*
- * l2k_smoothcmp - compares l2k_smoother_apply (shared/) with NuiTransformSmooth of Microsoft's
- * Kinect10.dll (ordinal 20) on the same synthetic skeleton frames. No sensor is needed for that
- * call (checked by this tool: it reports the HRESULT).
- *
- *   l2k_smoothcmp [path\to\Kinect10.dll] [-n frames] [-noise metres] [-csv file]
- *
- * Default DLL: %SystemRoot%\SysWOW64\Kinect10.dll (this is a 32-bit program).
- */
+/* l2k_smoothcmp - shared/'s smoothing against Kinect10.dll's. Options: windows/README.md "l2k_smoothcmp". */
 #include "../core/l2kw.h"
 
 #include <math.h>
@@ -16,16 +8,8 @@
 
 typedef HRESULT(WINAPI *SmoothFn)(NUI_SKELETON_FRAME *, const NUI_TRANSFORM_SMOOTH_PARAMETERS *);
 
-/*
- * Without a sensor the flat NuiTransformSmooth returns E_NUI_NOTCONNECTED and leaves the frame
- * alone: it looks up the default sensor and calls its INuiSensor::NuiTransformSmooth, which only
- * forwards to an internal routine with the sensor's filter state (an assertion string in the DLL
- * names it "_NuiTransformSmooth(m_ppSkeletonMotionFilterState, pSkeletonFrame, pSmoothingParams)").
- * In Kinect10.dll 1.8.0.595 that routine is at RVA 0x3F9D0; it takes the state (6 pointers, one
- * 0x414-byte block per skeleton slot) and the frame on the stack, the parameters in ECX, and the
- * caller pops the stack. Calling it with our own state block gives the DLL's filter without a
- * sensor. Only for that exact file (checked by size and the export's RVA).
- */
+/* The flat NuiTransformSmooth needs a sensor, so this calls the DLL's internal filter routine with its own state;
+ * only for Kinect10.dll 1.8.0.595 (docs/reference/games/dance-evolution/kinect10-exports.md). */
 static const DWORD k_internal_rva = 0x3F9D0;
 static void *g_internal;
 static void *g_state_ptrs[6];

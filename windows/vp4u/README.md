@@ -1,20 +1,50 @@
-# vp4u — Lidar2Kinect for DanceAround
+# windows/vp4u/ — DanceAround
 
-A replacement for DanceAround's `VisionPoseWrapper.dll` (x64, vp4u API 210). The game gets its
-skeleton from the Lidar2Kinect app over the network instead of from two RealSense cameras and
-VisionPose, so it needs no RealSense, no CUDA / TensorRT and no VisionPose licence — and runs on any
-GPU. The interface and the reasons behind every choice: `../docs/vp4u-interface.md`.
+A replacement for DanceAround's `VisionPoseWrapper.dll` (64-bit, vp4u API version 210). The game
+gets its player from the Lidar2Kinect app instead of from two RealSense cameras and VisionPose,
+so it needs no RealSense, no CUDA / TensorRT and no VisionPose licence, and runs on any GPU.
 
-The wrapper tells the app it is DanceAround's receiver (`consumer_kind` 5: the app uses
-DanceAround's play area) and asks for 60 frames a second of SKELETON + BODY, the 30-joint body in
-the game's own joint order (`../../docs/02-wire-protocol.md` §4b). Each frame's BODY is levelled,
-placed in the game's coordinates and passed on; a sender without BODY (an app before 0.10.0) or a
-lost BODY datagram falls back to the SKELETON frame with the ten extra joints placed from it
-(`l2k_body_frame_from_skeleton` in `shared/`).
+- Install, firewall, where to stand: [docs/guide/setup.md](../../docs/guide/setup.md)
+- `[vp4u]` settings and the log: [docs/guide/windows.md](../../docs/guide/windows.md)
+- What the game asks of this DLL, and why each choice was made:
+  [docs/reference/games/dancearound.md](../../docs/reference/games/dancearound.md)
+
+## What it does
+
+The DLL tells the app it feeds DanceAround (`consumer_kind` 5, so the app uses DanceAround's play
+area) and asks for 60 frames a second of the skeleton and the 30-joint body. Each frame's body is
+levelled (the phone's pitch and roll removed), placed in the game's coordinates and passed to the
+game's pose callback. If the app sends no body (an app before 0.10.0) or a body datagram is lost,
+the frame is made from the skeleton instead, with the ten extra joints placed from it.
+
+## Files
+
+| File | What it does |
+|---|---|
+| `vp4u_abi.h` | the vp4u interface as the game uses it: the 29-entry function table, the body and image structs, the callbacks. Declared from the game's managed metadata, not from any vendor header |
+| `vp4u_wrapper.cpp` | the DLL: the four exports, the function table, `[vp4u]` settings, the dispatcher thread that calls the game's callbacks, the camera-preview and calibration stand-ins, and two game-specific workarounds (the calibration file, the `D3D10Warp.dll` pin) |
+| `vp4u_map.h`, `vp4u_map.cpp` | body frame → vp4u bodies: level, yaw, place, mirror. Pure functions, tested directly |
+| `visionposewrapper.def` | the exports at the original ordinals |
+| `probe/vp4u_probe.cpp` | loads the DLL and calls it in the game's order; checks rates, joints, play area, timestamps |
+| `tests/test_vp4u.cpp` | the mapping: axes, levelling, floor, play area, mirror, yaw, BODY against SKELETON |
+
+It uses `core/l2kw_base.h` (receiver, config, log) but not the Kinect parts of `core/`.
+
+### Threads
+
+- **Receiver** (`core/l2kw_receiver.cpp`): the socket; hands each skeleton and body frame to the hub.
+- **Dispatcher** (here): turns each frame into one pose frame and calls the game's callback. With no
+  fresh frame for 250 ms (or no phone) it sends an empty pose frame every 33 ms, so the stream
+  never stops. It also sends the preview frames at 30 a second while a preview is open.
+- **The game's threads** call the table functions.
+
+Callbacks run under one lock, and every Stop / Close function takes that lock before clearing a
+callback: a callback is never called after its Stop has returned (the game's C# delegate may be
+collected by then).
 
 ## Build and test
 
-Visual Studio 2022 (its bundled CMake), **64-bit**:
+Visual Studio 2022, **64-bit**:
 
 ```
 cmake -S windows/vp4u -B build/vp4u -A x64
@@ -23,113 +53,28 @@ ctest --test-dir build/vp4u -C Release --output-on-failure
 ```
 
 Output in `build/vp4u/bin/Release/`: `visionposewrapper.dll`, `vp4u_probe.exe`, `test_vp4u.exe`,
-`l2k_fake_sender.exe`, `l2k_dump.exe`. Tests: `l2k` (shared golden packets), `vp4u_map` (the
-mapping: axes, levelling, floor, play area, BODY against SKELETON), `vp4u_probe` (the DLL driven
-like the game, fed by `l2k_fake_sender` over loopback: 60 frames a second from BODY) and
-`vp4u_probe_skeleton` (the same with `body=0`: from SKELETON).
+`l2k_fake_sender.exe`, `l2k_dump.exe`.
 
-## Install
+| Test | What it checks |
+|---|---|
+| `l2k` | `shared/`'s unit tests and golden packets |
+| `vp4u_map` | the mapping |
+| `vp4u_probe` | the DLL driven like the game, fed by `l2k_fake_sender`: 60 frames a second from BODY |
+| `vp4u_probe_skeleton` | the same with `body=0`: from SKELETON |
 
-In the game folder (the one with `spice64.exe`):
+### vp4u_probe
 
-1. Rename `game\dancearound_data\plugins\x86_64\visionposewrapper.dll` to
-   `visionposewrapper.dll.orig`.
-2. Copy `visionposewrapper.dll` (and optionally an `l2k.ini`, below) into that folder.
-3. Open UDP port 24810 in Windows Firewall for the game (below).
+Drives `visionposewrapper.dll` the way the game's `VisionPoseForUnity.dll` does (call order and
+arguments: [dancearound.md](../../docs/reference/games/dancearound.md) §4) and checks what comes
+back. With `--sender` it starts `l2k_fake_sender` on loopback and checks the pose stream too.
 
-`ee-config.xml` can stay as it is: the loader still loads the CUDA / VisionPose DLLs it lists, but
-nothing calls them (seen in the game).
-
-To go back: delete the new DLL and rename `.orig` back.
-
-### Firewall: UDP 24810
-
-The app sends its first packet (HELLO) to the PC, so the game must be allowed to receive on UDP
-24810. Windows Firewall blocks inbound traffic for a program without an allow rule, and then the
-phone looks as if it sends nothing: the app gets no answer and `l2k.log` shows no `receiver:` line
-at all. One rule, for the game's `spice64.exe` only, on private networks — in a PowerShell **run as
-administrator**, with the path of your game folder:
-
-```powershell
-New-NetFirewallRule -DisplayName "Lidar2Kinect (DanceAround spice2x)" -Direction Inbound -Action Allow -Protocol UDP -LocalPort 24810 -Program "F:\BEMANI\UDN-001-2022062801\spice64.exe" -Profile Private
+```
+vp4u_probe [--check] [-t seconds] [--players n] [--sender path\l2k_fake_sender.exe] [--dll path]
 ```
 
-- The PC's network must be a private network (Settings → Network & internet → the connection →
-  Private), or the rule does not apply; `Get-NetConnectionProfile` shows it.
-- A different `port` in `l2k.ini` needs the same number here.
-- The game need not be restarted after adding the rule.
-- Check: `Get-NetFirewallRule -DisplayName "Lidar2Kinect (DanceAround spice2x)"`. To remove it:
-  `Remove-NetFirewallRule -DisplayName "Lidar2Kinect (DanceAround spice2x)"`.
+The DLL and the sender use the port in `L2K_PORT` (default 24810).
 
-On the iPhone, the app also needs **Settings → Privacy & Security → Local Network → Lidar2Kinect**
-on; without it iOS stops the app from sending to the PC. The app finds the PC by Bonjour
-(`_l2k._udp`, the computer's name) or by its address on the network.
-
-When it works, the game log has `l2k: sender "…" connected (offers BODY; …)` and `l2k.log` a
-`receiver: last 5 s: …` line every 5 s.
-
-## Where to put the phone
-
-The game's coordinates come from the cabinet's left camera (`../docs/vp4u-interface.md` §5). The
-wrapper puts the phone at the middle of the play area, on the cameras' line. So:
-
-- phone **centred** in front of where you dance, rear camera towards you, landscape;
-- you stand about **2.3 m** from it — the game only sees a player whose hips are within ±0.5 m of
-  that distance (and ±0.9 m sideways); to stand elsewhere set `phone_z` = 2.3 − your distance;
-- any height and tilt: the wrapper levels the skeleton and takes the phone's height from the floor
-  the app estimates (or from `phone_height`).
-
-## l2k.ini
-
-Next to the DLL; every key optional. `[l2k]` is the receiver's (`../docs/config.md`; its
-`no_sender`, `depth*`, `color_quality` keys are for the Kinect and unused here).
-
-```ini
-[l2k]
-port=24810
-log=l2k.log
-dnssd=1
-
-[vp4u]
-no_sender=idle        ; idle: cameras always reported active, empty frames until the app connects
-                      ; missing: cameras reported inactive without the app (the game raises error 11/12)
-camera_height=auto    ; metres, height of the game's origin; auto = LeftCameraPose.Y of the game's
-                      ;   VisionPoseForUnityConfig.json (else 1.16)
-phone_x=0.55          ; metres, the phone's position along the game's x axis (0.55 = play area centre)
-phone_z=0             ; metres, along the depth axis; 2.3 - (your distance to the phone)
-phone_height=auto     ; metres above the floor; auto = from the app's floor estimate
-default_phone_height=1.0 ; used when auto and the app has no floor estimate yet
-yaw=0                 ; degrees about the vertical axis, if sideways steps come out diagonal
-mirror_x=0            ; 1 swaps the player's left and right (docs/vp4u-interface.md open point 1)
-video_width=480       ; the placeholder camera image (test mode, play video)
-video_height=480
-calibration_file=dev/nvram/stereo_cam.yml ; written so the game sees the cameras as calibrated
-                      ;   (it raises CameraErrorUncalibrated 5-1503-1001 otherwise); "none" = never
-pin_d3d10warp=1       ; keep Windows' D3D10Warp.dll loaded: works around a crash in the game's video
-                      ;   playback (docs/vp4u-interface.md §6b); 0 = leave it alone
-rate=60               ; skeleton / body frames a second asked of the app (0 = its default, 30);
-                      ;   the cabinet's cameras ran at 60
-body=1                ; ask for the 30-joint BODY stream; 0 = SKELETON only, the ten extra joints
-                      ;   placed on this PC
-```
-
-The calibration file is a placeholder: the game only checks that it exists. It lives in the game's
-virtual file system (an encrypted nvram mount), so the wrapper writes it through `kamunity.dll`,
-the game's own bridge to that file system. If you put the original `visionposewrapper.dll` back,
-run the camera calibration in test mode again.
-
-## The log
-
-`l2k.log` next to the DLL, and the same lines (prefixed `l2k:`) in the game's own log through
-VisionPose's logger (`game\dev\raw\log\output_log.txt`, and spice's `log.txt`). Under spice2x
-the loader routes the DLL's file calls through the game's VFS, where an absolute path may not
-exist; the wrapper then falls back to `dev/raw/log/l2k.log` inside the VFS. The game log's
-`l2k: module …; ini …; log …` line says where the log went and whether `l2k.ini` was found. Every call that changes state (`vp4uGetApiTable`, `Initialize`,
-`InitVisionPose*`, `OpenRealSense`, analysis / preview / calibration start and stop, recording),
-the sender connecting or going away, and every 5 s: pose frames per second, how many were empty,
-bodies per frame.
-
-## Try it without an iPhone
+## Try it without a phone
 
 ```
 build\vp4u\bin\Release\vp4u_probe.exe -t 10 --sender build\vp4u\bin\Release\l2k_fake_sender.exe

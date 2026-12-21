@@ -1,18 +1,5 @@
-/*
- * L2K1 30-joint body frame (or a Kinect v1 skeleton frame) -> DanceAround vp4u bodies.
- *
- * 1. Level: rotate the body so the frame's `up` is +y. The phone's pitch and roll go; its yaw stays
- *    (plus `yaw_deg`).
- * 2. Place: put the phone where the game's coordinate origin expects a camera
- *    (windows/docs/vp4u-interface.md "Coordinates"): x += phone_x, y += phone height - camera
- *    height, z += phone_z; mirror_x flips x.
- *
- * The 30 joints come from the sender's BODY stream (docs/02 section 4b; same order as the vp4u
- * joints), or, for a sender that offers only SKELETON, from l2k_body_frame_from_skeleton in shared/
- * (the ten joints Kinect v1 does not have placed from the skeleton, docs/03 "The 30-joint body").
- *
- * Pure functions, no Windows dependency, so tests/test_vp4u.cpp checks them directly.
- */
+/* 30-joint body frame -> vp4u bodies: level by `up`, add yaw, place the phone in the game's frame, mirror.
+ * docs/reference/games/dancearound.md section 5. Pure functions, tested by tests/test_vp4u.cpp. */
 #ifndef VP4U_MAP_H
 #define VP4U_MAP_H
 
@@ -38,7 +25,7 @@ struct MapParams {
     float camera_height;        /* m above the floor of the game's coordinate origin (the cabinet's main camera) */
     float yaw_deg;              /* extra rotation about the vertical axis through the phone: +90 moves a point straight
                                  * ahead of the phone to the phone's +x side (the player's right) */
-    bool mirror_x;              /* swap the player's left and right (for if docs/vp4u-interface.md's open point 1 is wrong) */
+    bool mirror_x;              /* swap the player's left and right (for if docs/reference/games/dancearound.md's open point 1 is wrong) */
 };
 
 void map_params_default(MapParams *p);

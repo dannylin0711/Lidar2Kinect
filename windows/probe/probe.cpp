@@ -1,22 +1,4 @@
-/*
- * l2k_probe - drives Kinect10.dll the way Dance Evolution's gamekdm.dll does (docs/01 3-6):
- * the same five imports by ordinal, the same call order, the same five events and the same
- * WaitForMultipleObjects loop, the same status handling (thread states 1..7). It prints what it
- * receives once a second.
- *
- * It loads whatever Kinect10.dll the loader finds: the replacement when it sits next to the
- * probe, Microsoft's from SysWOW64 otherwise.
- *
- *   l2k_probe [-t seconds] [-o dir] [-v]
- *             [--check] [--sender exe] [--jpeg file] [--players n] [--reconnect]
- *
- *   --sender    start this l2k_fake_sender against 127.0.0.1 (port from L2K_PORT or 24810)
- *   --jpeg      the colour image the sender sends; --check then compares every received colour
- *               frame with this file decoded by WIC, byte for byte
- *   --check     exit 1 unless the streams meet the requirements (rates, events, contents)
- *   --reconnect after the first run the sender says BYE; then it is started again and later
- *               killed without BYE: the probe must see the sensor go and come back both times
- */
+/* l2k_probe - drives Kinect10.dll the way gamekdm.dll does. Options: windows/README.md "l2k_probe". */
 #include "../core/nui_abi.h"
 
 #include <wincodec.h>

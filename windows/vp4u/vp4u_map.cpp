@@ -1,4 +1,4 @@
-/* 30-joint body frame -> vp4u bodies. Conventions: vp4u_map.h and windows/docs/vp4u-interface.md. */
+/* 30-joint body frame -> vp4u bodies. Conventions: vp4u_map.h and docs/reference/games/dancearound.md. */
 #include "vp4u_map.h"
 
 #include <math.h>

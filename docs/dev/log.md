@@ -1,13 +1,66 @@
-# Status
+# Development log
 
-Newest first. Each side appends its own entries; the Windows side also keeps `windows/STATUS.md`.
+Newest first. Each side adds its own entries; the Windows side also keeps `docs/dev/log-windows.md`.
+Until 2026-12-21 this file was `docs/04-status.md`; older entries name the old paths in places
+(rewritten where they were plain file references).
+
+## 2026-12-21 (2) — ios/ comments trimmed, docs for people (Apple side)
+
+Branch `docs-for-humans-ios` (commit 7cfe2d1), to be merged with the Windows side's
+`docs-for-humans`. **No change to behaviour.**
+
+- Comments in `ios/` go from 19.4 % to 11.7 % of the Swift characters (sources 21.6 → 12.7 %,
+  tests 11.9 → 8.3 %). The explanation, history and measurements moved to the new
+  `docs/reference/capture-sources.md` (the old docs/03 §7, rewritten for a reader),
+  `ios/README.md` (code map, launch arguments) and `docs/guide/the-app.md` (the app for a player);
+  `ios/CLAUDE.md` is now rules, links and the open Apple-side items. One doc comment that sat on
+  the wrong property (`UltraWideSource.usesCameraIntrinsics`) now sits on the right one.
+- **Verified (Mac):** no code change (every Swift file with comments stripped and whitespace
+  normalised is identical to ff49fa0); `swift test` 26 tests, 2 skipped (need `L2K_TEST_IMAGE`),
+  0 failures; the iOS build succeeds (`xcodebuild`, generic iOS, unsigned), before and after.
+- **Not reached:** the 8–10 % target; what is left is 177 one-line API summaries with units,
+  coordinate frames or the queue a call runs on.
+
+## 2026-12-21 — documentation for people; comments moved into it (Windows side)
+
+Danny: the source had too many comments, and `docs/` mixed what people read with what agents work
+from. **No change to behaviour, to the protocol or to the golden packets.**
+
+- **New layout** (`docs/README.md` has a map of every document): `docs/guide/` for players
+  (how-it-works, setup, windows, the-app), `docs/reference/` for developers (code-map,
+  building-and-testing, protocol, coordinates, capture-sources, games/…), `docs/dev/` for the
+  people and agents working on it (working-here, open-questions, this log, log-windows,
+  briefs/windows). `CHANGELOG.md` at the root; a README in `shared/`, `windows/`, `windows/vp4u/`
+  (and `ios/`, from the Apple side) lists every file. Moves kept their history (`git mv`):
+  00 → guide/how-it-works, 01 → reference/games/dance-evolution, 02 → reference/protocol,
+  03 §1–6 → reference/coordinates (§7 → reference/capture-sources, written by the Apple side),
+  04 → dev/log, `windows/STATUS.md` → dev/log-windows, `windows/AGENT_PROMPT.md` → dev/briefs/windows,
+  `windows/docs/vp4u-interface.md` → reference/games/dancearound, the other `windows/docs/*` →
+  reference/games/dance-evolution/ or guide/windows.
+- **Comment rules** in `docs/dev/working-here.md` (and in short in `CLAUDE.md`): what a thing is,
+  units and frame, a one-line reason; explanations, history and measurements in the docs.
+- **Comments in `shared/` and `windows/`** shortened: file-header essays, the mapper's
+  play-area / dropout / upper-body / normalising notes, tool and probe option lists, the
+  smoothing-routine and D3D10Warp explanations moved into the docs (all were already there or
+  were added). Every doc reference in the code points at the new paths; edited sources are ASCII.
+  Comment share by characters (whitespace ignored): `shared/` + `windows/` 20 % → 15 %; the
+  heaviest headers `l2k_map.h` 73 → 52 %, `l2k_depth.h` 70 → 59 %. What is left is mostly one
+  line per field with its unit.
+- **Verified (Windows):** a script compared every edited C / C++ file with the previous commit
+  with comments and whitespace removed: identical. x86 build and ctest 4/4, x64 build and ctest
+  4/4, `test_l2k` 1470 checks, no compiler warnings. Golden packets unchanged.
+- `docs/reference/games/dancearound.md` §9 (new): what to check in a run with the app (the
+  checklist that was in `ios/CLAUDE.md`). A comment in `l2k_map.c` pointed to the play area as
+  docs/01 §8; it is §7.
+- **Not verified:** `make -C shared test` and `swift test` on macOS with this branch's `shared/`
+  (comment-only change; please run them after the merge).
 
 ## 2026-11-26 (3) — vp4u takes kind 5, rate 60, BODY (Windows side)
 
 - `windows/vp4u` now sends `consumer_kind` 5 and CONFIG `rate` 60 and asks for SKELETON + BODY; each
   frame comes from its BODY, or from its SKELETON through `l2k_body_frame_from_skeleton` (no BODY
   offered, or the BODY lost). The core asks each consumer for its rate (Kinect side: 0) and decodes
-  BODY. **No change to `shared/`.** Details: `windows/STATUS.md`.
+  BODY. **No change to `shared/`.** Details: `docs/dev/log-windows.md`.
 - Verified on Windows: `shared/` builds with MSVC x86 and x64, `test_l2k` 1470 checks on both; with
   `l2k_fake_sender`, 60.0 pose frames/s from BODY (and from SKELETON with `body=0`), all 30 joints,
   every frame in the play area; x86 ctest 4/4, x64 ctest 4/4. Not yet in the game at 60, not with
@@ -25,15 +78,15 @@ golden packets are byte-for-byte the same, `body.bin` is new). Layout as the Win
   default phone placement), "Best position" puts one player at 2.3 m (reach 0.4 m), and only one player is sent
   when normalising. The app follows the connected receiver (`L2KPipeline.game`, set by `L2KSession`; sticky while
   none is connected; `-l2kGame 1` to start on DanceAround): its texts, the "Best position for …" switch and the
-  distance warnings name the game and its numbers; the DanceAround placement text is shown for it. docs/03 §4.
+  distance warnings name the game and its numbers; the DanceAround placement text is shown for it. docs/reference/coordinates.md §4.
 - **CONFIG `rate`** (byte 43, reserved and 0 until now): skeleton / body frames a second wanted, 0 = 30. The
   session asks the source for it (`L2KSource.requestFrameRate`): the ultra-wide and front cameras detect on every
   frame of a 60 fps camera (only with "Faster camera" on; else 30, and the app says the receiver asked for more),
   the LiDAR source processes up to 60 ARKit frames, ARKit body tracking passes its 60, the test figure follows.
-  Depth and colour stay at 30 a second at most. docs/02 §3.
+  Depth and colour stay at 30 a second at most. docs/reference/protocol.md §3.
 - **BODY packet (0x13), stream bit 0x8:** the 30 joints of vp4u (Kinect v2's 25 + nose, eyes, ears), same
   header, space and slots as SKELETON, 412 bytes per tracked body (two fit a datagram; a third is sent as
-  position only). `l2k_encode_body` / `l2k_decode_body`, `l2k_body_frame`. docs/02 §4b.
+  position only). `l2k_encode_body` / `l2k_decode_body`, `l2k_body_frame`. docs/reference/protocol.md §4b.
 - **The ten extra joints** (`l2k_mapper_body_frame`): source joints `L2K_SRC_NOSE` … `L2K_SRC_THUMB_RIGHT`
   (`L2K_SRC_JOINT_COUNT` 19 → 28; the skeleton is built from the first 19, `L2K_SRC_SKELETON_COUNT`, and is
   unchanged by the others); what a source does not give is placed from the skeleton with the Windows side's
@@ -41,7 +94,7 @@ golden packets are byte-for-byte the same, `body.bin` is new). Layout as the Win
   the skeleton by the hold, the fit and the normalising. Face from Vision 2D in the LiDAR source (lifted with the
   depth map) and in the camera-only sources (on their rays around the placed head:
   `VisionHybridDetector.placeFace`); ARKit's nose and eyes; hand tips and thumbs are placed everywhere (no source
-  tracks them). The synthetic figure has its own face (its head turns ±20°) and hands. docs/03 §4b.
+  tracks them). The synthetic figure has its own face (its head turns ±20°) and hands. docs/reference/coordinates.md §4b.
 - Tools: `l2k_fake_sender` announces BODY, sends it when asked and follows the receiver's rate;
   `l2k_dump -s 9 -r 60 -k 5` asks like vp4u will and prints the first body.
 - **Verified (Mac):** `make -C shared test` 1470 checks (new: CONFIG rate byte, BODY packet and golden, games,
@@ -53,12 +106,12 @@ golden packets are byte-for-byte the same, `body.bin` is new). Layout as the Win
   second; the app builds for iOS (0.10.0 build 18, Xcode project regenerated).
 - **Not verified:** anything on a device (whether Vision keeps up with 60 a second, and the face points on a
   person); anything in DanceAround — **the Windows side has to adopt it first** (kind 5, rate 60, ask for BODY;
-  `windows/AGENT_PROMPT.md` "DanceAround: what the Apple side added"). Until then DanceAround keeps getting what it
+  `docs/dev/briefs/windows.md` "DanceAround: what the Apple side added"). Until then DanceAround keeps getting what it
   got: SKELETON at 30, Dance Evolution's play area. Not built with MSVC.
 
 ## 2026-11-26 — second game: DanceAround (Windows side)
 
-Details: `windows/STATUS.md`, `windows/docs/vp4u-interface.md`, `windows/vp4u/README.md`.
+Details: `docs/dev/log-windows.md`, `docs/reference/games/dancearound.md`, `windows/vp4u/README.md`.
 
 - DanceAround (Konami, UDN) tracks the player with two RealSense cameras and VisionPose, behind
   one native plugin, `VisionPoseWrapper.dll` (vp4u API 210). `windows/vp4u` replaces it, fed by
@@ -70,7 +123,7 @@ Details: `windows/STATUS.md`, `windows/docs/vp4u-interface.md`, `windows/vp4u/RE
   measures the figure mid play area; two songs played to the result screen, 30 pose frames/s with
   one body throughout. Game-side fixes on the way: the stereo-calibration file the game requires,
   written into its VFS through `kamunity.dll`; a crash in the game's video playback worked around
-  by pinning `D3D10Warp.dll` (`windows/docs/vp4u-interface.md` §4, §6b). Not run with the app.
+  by pinning `D3D10Warp.dll` (`docs/reference/games/dancearound.md` §4, §6b). Not run with the app.
 - Rebased onto app 0.9.4: x86 ctest 4/4, x64 ctest 3/3, `test_l2k` 1136 checks on both.
 - **For the Apple side:** `ios/CLAUDE.md` (new) — what DanceAround relies on, how the app's Dance
   Evolution fit / normalising options affect it, and the asks: a run with the app, a
@@ -79,7 +132,7 @@ Details: `windows/STATUS.md`, `windows/docs/vp4u-interface.md`, `windows/vp4u/RE
 
 ## 2026-11-10 — Windows side working in the game (Windows side)
 
-Details and measurements: `windows/STATUS.md`.
+Details and measurements: `docs/dev/log-windows.md`.
 
 - `shared/` builds with MSVC x86 without changes or warnings; 732 checks pass, golden packets
   match; `l2k_dump` ↔ `l2k_fake_sender` run over loopback at 30 fps. **No change to `shared/`.**
@@ -87,7 +140,7 @@ Details and measurements: `windows/STATUS.md`.
   Probe (game's call pattern, imports by ordinal) passes at 30 fps per stream, including
   disconnect / reconnect. In the game under spice2x, fed by `l2k_fake_sender`: no sensor error,
   SENSOR CHECK shows camera, silhouette and skeleton, a song was played; both 2b and 2a.
-- docs/01: ordinal 9 corrected to `NuiImageGetColorPixelCoordinatesFromDepthPixel`; open points
+- docs/reference/games/dance-evolution.md: ordinal 9 corrected to `NuiImageGetColorPixelCoordinatesFromDepthPixel`; open points
   1 and 2 resolved (`l2k_smoother_apply` equals Microsoft's filter to float precision); recovery
   logic of the Nui thread, held frames and tracked-skeleton calls added; new open point 6 (the
   SENSOR CHECK skeleton panel sits higher than the silhouette).
@@ -113,7 +166,7 @@ to the packets.**
   with the wrong sign more often than not (render: forearms −25° true / +27° measured, thighs −15° / +15°, shins
   +16° / −24°; median errors 59° forearm, 42° shin), and the 2D joints' bone lengths are 10–20 % off the model's.
   Pose notes 75 % hit and shake notes 14–31 % on the player videos; position notes (which ignore depth) ~100 %.
-- **0.9.4** (`VisionPose.swift`, docs/03 §7 "Limb depths since 0.9.4"): `VisionHybridDetector` split into
+- **0.9.4** (`VisionPose.swift`, docs/reference/capture-sources.md §7 "Limb depths since 0.9.4"): `VisionHybridDetector` split into
   `observe` / `combine`; bone lengths = 90th percentile of the bone's span in the picture (`LengthSource.picture`);
   `DepthRule.adaptive`: a limb bone parallel to the picture unless shortened below 0.8 (arms) / 0.75 (legs) of its
   length, then towards the camera (upper arm, forearm, thigh) or away (shin); `VisionKinematics.Placement`.
@@ -150,7 +203,7 @@ Danny: "is there any way to improve front camera latency" → "do 1 and 2" (skel
 - **Measured on the iPad Pro 11" (M2), front camera, on the device (app 0.9.3 build 16):** 30 fps:
   picture 46–48 ms old on arrival, skeleton ready 64–68 ms after the picture; 60 fps (the default
   there: 1920×1440, 107° × 91° at both rates): 28–32 ms and 44–52 ms, 59–61 camera frames a second,
-  30 used; mask made after the skeleton in 6–7 ms. Table in `docs/03` §7.
+  30 used; mask made after the skeleton in 6–7 ms. Table in `docs/reference/capture-sources.md` §7.
 - Verified: `swift test` 21 tests (2 new: the fast format choice and frame thinning; skeleton
   before images and the mask on demand), `make -C shared test` 1136 checks, device build.
 - **Not verified:** 60 fps on the iPhone 17 Pro (its fast front format sees 84° × 68° instead of
@@ -171,7 +224,7 @@ times a second, and "the game is not reading a full view of the camera". **No ch
   shows the ones made for it.
 - **The game's images.** With the skeleton normalised to 2.5 m and the player standing close to a
   wide camera, the images sent were still the middle of the camera picture at the Kinect's field of
-  view: a face and chest. They are now framed on the skeleton that is sent (`L2KGameView`, docs/03
+  view: a face and chest. They are now framed on the skeleton that is sent (`L2KGameView`, docs/reference/coordinates.md
   "Where the images look"); the preview's dashed rectangle shows that part, and the skeleton drawn
   over a picture made for the game is the sent one.
 - The recording also shows 0.9.1's front camera working in landscape: picture upright, skeleton on
@@ -192,9 +245,9 @@ the right in portrait and landscape. **No change to `shared/`.**
   `VNHumanBodyPose3DDetector` — Vision's own code, on the front camera's square 1280×1280 format,
   once a body is in view. The app remembers the camera, so it then crashed at every start. Vision
   now gets a fixed upright 720×1280 / 1280×720 picture with the camera's intrinsics (`VisionCanvas`;
-  docs/03 "The picture Vision gets"), new requests when the shape changes, and a steady roll.
+  docs/reference/capture-sources.md "The picture Vision gets"), new requests when the shape changes, and a steady roll.
 - **Picture a quarter turn off.** The mounting check compared against the system's level angle
-  alone; the capture connection had already turned the frames by 270° (docs/03 "Front camera").
+  alone; the capture connection had already turned the frames by 270° (docs/reference/capture-sources.md "Front camera").
   Now the difference is used (`L2KCameraView.remainingTurn`).
 - **Camera menu.** Every picture republished the whole app state, so the page was redrawn 15 times
   a second with the menu in it. In the simulator (camera choices listed with `-l2kFakeSources 1`)
@@ -252,7 +305,7 @@ Danny: "Make ultrawide detect in full view, add the front camera option." **No c
 ## 2026-11-11 (2) — normalising for Dance Evolution (Apple side)
 
 - Danny asked for an option that sends the skeleton at the optimal position for the game.
-- **`shared/` addition** (`docs/03`, "Normalising"): `l2k_map_params.normalize`, `norm_players`,
+- **`shared/` addition** (`docs/reference/coordinates.md`, "Normalising"): `l2k_map_params.normalize`, `norm_players`,
   `norm_distance` 2.5, `norm_spacing` 0.61, `norm_follow_seconds` 2, `norm_reach` 0.5; the mapper
   levels the frame, puts one player at (0, 2.5 m) or two at ±0.61 m, keeps short movements, drops
   other bodies. `l2k_mapper.picture` (pre-fit skeletons) replaces `fit_shift`. The fit is now a final
@@ -288,7 +341,7 @@ Danny: "Make ultrawide detect in full view, add the front camera option." **No c
 
 - Danny, playing the real game with the app: (1) the left hand is wrong in the game though right
   in the app's picture; (2) after a detection failure mid-game the player cannot reconnect.
-- (2) is the game's own rule, now read from the DLL and run under the emulator (`docs/01` §7): a
+- (2) is the game's own rule, now read from the DLL and run under the emulator (`docs/reference/games/dance-evolution.md` §7): a
   body is a player candidate only 1.80–3.20 m from the sensor, ±1.25 m sideways, hip 0–2 m above
   the reported floor; 5 cm slack to enter, 20 cm to stay. The tracking id is not what blocks a
   return. In ultra-wide mode Danny stood about 1.2–1.6 m away, and that mode's floor estimate was
@@ -298,7 +351,7 @@ Danny: "Make ultrawide detect in full view, add the front camera option." **No c
   on by default in the app ("Fit me into the game's play area"). 1033 checks.
 - (1): the app's picture only shows the 2D projection; in ultra-wide mode the depths came from the
   3D model, which does not fit the picture well. Depths are now solved from the picture and bone
-  lengths (`VisionKinematics`, `docs/03` §7). Also new: a top-down inset in the preview so depth
+  lengths (`VisionKinematics`, `docs/reference/capture-sources.md` §7). Also new: a top-down inset in the preview so depth
   errors can be seen. **Not yet checked on a person.** If Danny plays in LiDAR mode instead, this
   change does not apply and (1) is still unexplained.
 - App 0.7.0.
@@ -349,7 +402,7 @@ Danny: "Make ultrawide detect in full view, add the front camera option." **No c
 - LiDAR source on the device: depth map present once camera tracking is normal, person mask from
   ARKit, 30 processed frames/s. No person was in view, so the lifted skeleton is still unseen.
 - New `UltraWideSource` (app: "Ultra-wide"): rear ultra-wide camera + Vision 3D pose, no LiDAR
-  (`docs/03` §7). On the device: 30 fps, a body tracked. Its accuracy has not been assessed.
+  (`docs/reference/capture-sources.md` §7). On the device: 30 fps, a body tracked. Its accuracy has not been assessed.
 - App 0.5.0: the ultra-wide option; a colour preview zoomed out to twice the Kinect's view for it;
   `-l2kLog 1` console logging; `-l2kVisionMask 1`. Fixed in passing: the preview flashed, because
   frames without a picture (between the 15-per-second preview frames) blanked it.
@@ -362,7 +415,7 @@ Danny: "Make ultrawide detect in full view, add the front camera option." **No c
   of the depth map with a body (2D or 3D) no. So `ARKitDepthSource` (ARKit 2D body + depth) could
   never start on these devices; it is removed.
 - New `VisionDepthSource` (app: "LiDAR depth"): ARKit world tracking for the depth map, Vision for
-  the 2D body pose of up to two people, lifted with the depth map (`docs/03` §7). Vision's
+  the 2D body pose of up to two people, lifted with the depth map (`docs/reference/capture-sources.md` §7). Vision's
   orientation handling is tested on the Mac with a QR code in all four device rolls.
 - App 0.4.0: live diagnostics card (frame counts, depth map size / centre distance / range, person
   mask coverage, people seen, joints placed, errors) with a "Copy diagnostics" button; the depth
@@ -382,7 +435,7 @@ Danny: "Make ultrawide detect in full view, add the front camera option." **No c
 
 - Danny asked for tracking of just the upper half of the body, with leg notes left to miss.
 - **`shared/` addition:** `l2k_map_params.upper_body` (+ three ratio fields) and the frame flag
-  `L2K_FRAME_UPPER_BODY` (flags bit 1; `docs/02` §4, `docs/03` §4). Existing packets and golden
+  `L2K_FRAME_UPPER_BODY` (flags bit 1; `docs/reference/protocol.md` §4, `docs/reference/coordinates.md` §4). Existing packets and golden
   files are unchanged; a receiver that ignores the flag keeps working. `make -C shared test`: 902 checks.
 - App 0.3.0: "Upper body only" switch (off by default, `-l2kUpperBody 1`).
 - Not run on a device. Whether ARKit detects a body at all with the legs out of frame is unknown.
@@ -396,7 +449,7 @@ Danny: "Make ultrawide detect in full view, add the front camera option." **No c
   documentation gives `sceneDepth` to the world-tracking configuration only.
 - New source `ARKitDepthSource` (app: "LiDAR depth", the default where supported): world tracking
   with scene depth, person segmentation and 2D body detection; joints lifted with the depth map
-  (`DepthLift`, `docs/03` §7). The lifting maths is tested on the Mac
+  (`DepthLift`, `docs/reference/capture-sources.md` §7). The lifting maths is tested on the Mac
   (`testDepthLiftRecoversTheBody`); **the source itself has not run on a device.**
 - App 0.2.0: three-way source picker, a "This device" card listing what ARKit supports.
 - **`shared/` behaviour change (mapper):** a joint the source does not give is now reported
@@ -409,7 +462,7 @@ Danny: "Make ultrawide detect in full view, add the front camera option." **No c
 
 Done and verified on the Mac:
 
-- Kinect surface of `gamekdm.dll` read from the DLL (`docs/01`).
+- Kinect surface of `gamekdm.dll` read from the DLL (`docs/reference/games/dance-evolution.md`).
 - Shared C library: types, protocol L2K1, depth codec D1, mapper, virtual camera, smoother,
   synthetic figure. `make -C shared test`: 732 checks pass under ASan/UBSan. Golden packets written.
 - Tools: `l2k_dump` (reference receiver), `l2k_fake_sender`. Loopback run: 30 fps of skeleton,
@@ -423,10 +476,10 @@ Not verified:
 - **Nothing has run on a real device.** `ARKitBodySource` compiles but has never seen a camera:
   joint names, depth and segmentation availability, frame rate and latency are all unchecked.
 - The Windows build of `shared/` (CMake, Winsock branch of the tools) has not been compiled.
-- Calibration against a real Kinect (`docs/03` §6) and the open points of `docs/01` §7.
+- Calibration against a real Kinect (`docs/reference/coordinates.md` §6) and the open points of `docs/reference/games/dance-evolution.md` §7.
 
 Next on the Apple side:
 
 1. Run the app on an iPhone/iPad with LiDAR; fix what the camera source gets wrong; measure latency.
 2. Decide the second source (Vision + depth) once the ARKit numbers are known.
-3. Start the game port's RE of how the skeleton is judged (`docs/01` §7 points 3–5).
+3. Start the game port's RE of how the skeleton is judged (`docs/reference/games/dance-evolution.md` §7 points 3–5).

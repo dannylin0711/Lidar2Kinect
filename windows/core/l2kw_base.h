@@ -1,12 +1,5 @@
-/*
- * Lidar2Kinect, Windows side - the part of the core that does not depend on the Kinect ABI:
- * configuration, log, clock, the L2K1 receiver and the hub interface it feeds. Builds for x86
- * and x64.
- *
- * The receiver (l2kw_receiver.cpp) only talks to its consumer through the hub_* functions below.
- * Each consumer links its own hub: the virtual Kinect (l2kw_sensor.cpp, x86, Dance Evolution) or
- * the vp4u wrapper (windows/vp4u, x64, DanceAround).
- */
+/* Lidar2Kinect, Windows side - config, log, clock, the L2K1 receiver and the hub interface it feeds; no Kinect
+ * ABI, so it builds for x86 and x64. Each consumer links its own hub (windows/README.md). */
 #ifndef L2KW_BASE_H
 #define L2KW_BASE_H
 
@@ -23,7 +16,7 @@ extern "C" {
 
 namespace l2kw {
 
-/* What the game sees while no sender is connected (windows/docs/no-sender.md). */
+/* What the game sees while no sender is connected (docs/reference/games/dance-evolution/no-sender.md). */
 enum NoSenderMode {
     NO_SENDER_MISSING = 0, /* like an unplugged Kinect: no sensor; the status callback announces it once a sender appears */
     NO_SENDER_IDLE = 1     /* a sensor is always there; it delivers empty frames until a sender appears */

@@ -1,6 +1,6 @@
 ; Lidar2Kinect replacement for Kinect10.dll (x86).
 ; Every export of Microsoft's Kinect10.dll 1.8.0.595 at its real ordinal, with the same stack size
-; (windows/docs/kinect10-exports.md). Dance Evolution imports 5, 6, 9, 20 and 22 by ordinal.
+; (docs/reference/games/dance-evolution/kinect10-exports.md). Dance Evolution imports 5, 6, 9, 20 and 22 by ordinal.
 LIBRARY Kinect10
 EXPORTS
     K_NuiOrdinal1                                               @1 NONAME

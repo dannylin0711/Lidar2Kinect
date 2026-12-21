@@ -80,7 +80,7 @@ Stream bits: `0x1` skeleton, `0x2` depth + player index (320×240), `0x4` colour
 bodies (§4b).
 
 **consumer_kind** tells the sender which game it feeds: kind 5 is DanceAround, every other kind Dance
-Evolution. The app takes that game's play area and standing point (`docs/03` "Play area").
+Evolution. The app takes that game's play area and standing point (`docs/reference/coordinates.md` "Play area").
 
 **rate.** The sender sends at most this many SKELETON and BODY frames a second, fewer when its source is
 slower (a camera at 30 frames a second gives 30). Images (DEPTH, COLOR) stay at 30 a second at most. A
@@ -94,7 +94,7 @@ One packet is one whole skeleton frame.
 |---|---|---|
 | 16 | u64 | timestamp_us — capture time on the sender's clock |
 | 24 | u32 | frame_number — +1 per frame the sender produces |
-| 28 | u32 | flags — bit 0: floor plane valid; bit 1: upper-body mode (the legs of every skeleton are a made-up standing pose, see `docs/03` §4) |
+| 28 | u32 | flags — bit 0: floor plane valid; bit 1: upper-body mode (the legs of every skeleton are a made-up standing pose, see `docs/reference/coordinates.md` §4) |
 | 32 | f32[4] | floor plane A, B, C, D (all zero when not valid) |
 | 48 | f32[3] | up — unit vector opposite to gravity, in skeleton space |
 | 60 | u8 | body_count — number of body records that follow (0…6) |
@@ -116,7 +116,7 @@ Body record:
 
 A position-only record is 20 bytes, a tracked one 280. Slots not listed are empty. Joint order is
 the Kinect v1 order (hip centre, spine, shoulder centre, head, left arm ×4, right arm ×4, left
-leg ×4, right leg ×4). Units and axes: `docs/03-virtual-kinect.md`.
+leg ×4, right leg ×4). Units and axes: `docs/reference/coordinates.md`.
 
 A frame with more tracked bodies than fit in 1248 bytes (five or more) cannot be sent; the
 sender tracks at most two, like a Kinect.
@@ -126,7 +126,7 @@ The receiver keeps the frame with the highest `frame_number` and drops older one
 ## 4b. BODY (type 0x13)
 
 The same frame as SKELETON with 30 joints per body: Kinect v2's 25 joints and five face points, the
-joint set of DanceAround's vp4u interface (`windows/docs/vp4u-interface.md` §3). Sent for every frame
+joint set of DanceAround's vp4u interface (`docs/reference/games/dancearound.md` §3). Sent for every frame
 the receiver asked BODY for, straight after that frame's SKELETON when both are asked for; a receiver
 may ask for BODY alone. Same space, units, left / right, slots, tracking ids, states and positions as
 SKELETON; `frame_number` is the skeleton frame's.
@@ -154,7 +154,7 @@ Joint order (Kinect v2's `JointType`, then the face): 0 spine base, 1 spine mid,
 foot, 16–19 the same on the right, 20 spine shoulder, 21 left hand tip, 22 left thumb, 23 right hand
 tip, 24 right thumb, 25 nose, 26 left eye, 27 right eye, 28 left ear, 29 right ear. Joints 0–19 are
 SKELETON's joints 0–19 except joint 2: SKELETON's shoulder centre is BODY's spine shoulder (20), and
-BODY's neck lies between it and the head. How the ten other joints are made: `docs/03` "The 30-joint
+BODY's neck lies between it and the head. How the ten other joints are made: `docs/reference/coordinates.md` "The 30-joint
 body".
 
 ## 5. DEPTH and COLOR (types 0x11, 0x12)
@@ -212,4 +212,4 @@ card is 8–11 kB; camera images at quality 60 have not been measured yet and ar
   it does not know) and giving a reserved field a meaning whose 0 is the old behaviour (CONFIG
   `rate`, 2026-11-26): the version stays 1.
 - Any change to an existing layout needs a new `version`, new golden packets, and an entry in
-  `docs/04-status.md` so both sides move together.
+  `docs/dev/log.md` so both sides move together.

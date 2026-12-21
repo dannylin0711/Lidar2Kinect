@@ -1,6 +1,6 @@
 # NuiTransformSmooth vs l2k_smoother_apply
 
-Open point 2 of docs/01 §7: does `shared/`'s `l2k_smoother_apply` (the Holt double-exponential
+Open point 2 of docs/reference/games/dance-evolution.md §7: does `shared/`'s `l2k_smoother_apply` (the Holt double-exponential
 filter of Microsoft's joint-smoothing white paper) give what the game gets from ordinal 20?
 
 ## Method

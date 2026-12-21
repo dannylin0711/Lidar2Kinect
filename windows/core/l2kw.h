@@ -1,13 +1,5 @@
-/*
- * Lidar2Kinect, Windows side - the core shared by the replacement Kinect10.dll (2b) and the
- * spice2x hook (2a): configuration, log, the L2K1 receiver and the virtual Kinect sensor.
- *
- * Threads: the receiver owns one thread (socket, decoding). The game's Nui thread calls the
- * sensor. Both meet in the hub (l2kw_sensor.cpp) under one lock.
- *
- * The parts that do not depend on the Kinect ABI (config, log, receiver, hub interface) are in
- * l2kw_base.h, which the x64 vp4u wrapper uses on its own.
- */
+/* Lidar2Kinect, Windows side - the core of Kinect10.dll and the spice2x hook: l2kw_base.h plus the virtual
+ * Kinect. Overview: windows/README.md. */
 #ifndef L2KW_H
 #define L2KW_H
 

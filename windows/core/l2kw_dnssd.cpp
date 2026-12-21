@@ -1,7 +1,4 @@
-/*
- * Advertise the receiver as _l2k._udp with the DNS-SD API of dnsapi.dll (Windows 10 1809 and
- * later). The functions are looked up at run time: where they are missing, nothing happens.
- */
+/* Advertises the receiver as _l2k._udp through dnsapi.dll, looked up at run time (absent before Windows 10 1809). */
 #include "l2kw_base.h"
 
 #include <windns.h>

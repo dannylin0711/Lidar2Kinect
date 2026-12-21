@@ -1,14 +1,6 @@
-/*
- * 2a: l2k_spicehook.dll - the same core, loaded by spice2x with `-k l2k_spicehook.dll`.
- *
- * spice2x loads gamekdm.dll itself before it loads -k hooks (windows/docs/spice2x.md), so by the
- * time this DllMain runs gamekdm.dll's imports from Kinect10.dll are bound to whatever
- * Kinect10.dll the loader found. This rewrites those import slots (by ordinal or by name) to
- * point at the core instead. The game's own code has not run yet at that point.
- *
- * It needs *a* Kinect10.dll to exist for gamekdm.dll to load at all (Microsoft's runtime, or the
- * replacement from 2b); it only takes over the calls.
- */
+/* l2k_spicehook.dll - loaded by spice2x with -k after it has loaded gamekdm.dll; rewrites gamekdm.dll's
+ * Kinect10 import slots to the core (docs/reference/games/dance-evolution/spice2x.md). Needs some Kinect10.dll
+ * to exist for gamekdm.dll to load at all. */
 #include "l2kw.h"
 
 #include <stdio.h>

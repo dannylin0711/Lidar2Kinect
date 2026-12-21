@@ -1,16 +1,4 @@
-/*
- * l2k_dump - reference L2K1 receiver. Listens for a Lidar2Kinect sender, answers its HELLO with a
- * CONFIG asking for streams, decodes everything it gets and prints one status line per second.
- * It is the smallest complete receiver: the Windows fake Kinect and the game port follow the same steps.
- *
- *   l2k_dump [-p port] [-s streams] [-m depth_mode] [-r rate] [-k consumer_kind] [-o dir] [-t seconds]
- *     -s  stream bits wanted: 1 skeleton, 2 depth, 4 colour, 8 30-joint bodies (default 7)
- *     -m  0 = depth on player pixels only (default), 1 = full depth
- *     -r  skeleton / body frames per second asked for (default 0 = the sender's default, 30)
- *     -k  consumer_kind announced (default 1, monitor; 5 = DanceAround's vp4u, to see what the app sends it)
- *     -o  write the newest depth image (depth.pgm, 16-bit mm; players.pgm) and colour image (color.jpg) there
- *     -t  stop after this many seconds (default: run until killed)
- */
+/* l2k_dump - the reference L2K1 receiver. Options: shared/README.md "Tools". */
 #include "l2k/l2k.h"
 #include "l2k_net.h"
 

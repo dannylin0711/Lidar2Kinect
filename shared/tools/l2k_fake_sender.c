@@ -1,16 +1,4 @@
-/*
- * l2k_fake_sender - a Lidar2Kinect sender without a camera. Streams the synthetic dancing figure
- * (skeleton, capsule-figure depth image, and optionally one JPEG repeated as the colour image), so
- * receivers can be developed and tested on a PC alone. It follows the same HELLO / CONFIG rules as
- * the iOS app, the 30-joint body stream included (the figure's face and hand points are its own).
- *
- *   l2k_fake_sender [-p port] [-n players] [-f fps] [-j colour.jpg] [-t seconds] [-H metres] [-a degrees] host
- *
- *   -f  skeleton / body frames per second when the receiver asks for no rate (default 30); a receiver that
- *       asks for one (CONFIG rate) gets that. Images: at most 30 a second, like the app.
- *   -H  sensor height above the floor (default L2K_SYNTH_CABINET_HEIGHT, 2 m: Dance Evolution's cabinet)
- *   -a  sensor tilt, negative = looking down (default L2K_SYNTH_CABINET_TILT, -24)
- */
+/* l2k_fake_sender - a sender without a camera: streams the synthetic figure. Options: shared/README.md "Tools". */
 #include "l2k/l2k.h"
 #include "l2k_net.h"
 

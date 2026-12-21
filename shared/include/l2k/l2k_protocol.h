@@ -1,13 +1,5 @@
-/*
- * Lidar2Kinect shared library - wire protocol "L2K1".
- *
- * Normative description: docs/02-wire-protocol.md. This header and l2k_protocol.c are the
- * reference implementation; shared/tests/vectors holds golden packets both sides must match.
- *
- * Every packet is one UDP datagram (or, over a byte stream, back-to-back packets: the header
- * carries the packet length). All integers and floats are little-endian. The functions here
- * only read and write byte buffers - sockets belong to the caller.
- */
+/* Lidar2Kinect - the L2K1 wire protocol: reference encoder / decoder over byte buffers (no sockets).
+ * Specification: docs/reference/protocol.md. Golden packets: shared/tests/vectors. */
 #ifndef L2K_PROTOCOL_H
 #define L2K_PROTOCOL_H
 
@@ -29,8 +21,7 @@ extern "C" {
 #define L2K_MAX_CHUNKS 1024        /* => at most 1 228 800 encoded bytes per image */
 #define L2K_NAME_SIZE 32           /* UTF-8, NUL padded on the wire */
 
-/* Timing (see docs/02): the sender repeats HELLO every L2K_HELLO_INTERVAL_MS, the receiver answers
- * each HELLO with CONFIG; either side treats the other as gone after L2K_PEER_TIMEOUT_MS of silence. */
+/* HELLO is repeated every interval; a peer silent for the timeout is gone. */
 #define L2K_HELLO_INTERVAL_MS 1000
 #define L2K_PEER_TIMEOUT_MS 3000
 
@@ -53,9 +44,7 @@ enum {
     L2K_STREAM_BODY = 0x8   /* 30-joint bodies (l2k_body_frame): Kinect v2's joints and five face points */
 };
 
-/* l2k_config.rate: skeleton / body frames per second the receiver wants. 0 = the sender's default, which is
- * this (a Kinect's rate). The sender sends at most what was asked, fewer when its source is slower; images
- * stay at L2K_DEFAULT_RATE at most. */
+/* l2k_config.rate 0 means this; images never go faster. */
 #define L2K_DEFAULT_RATE 30
 
 /* Image encodings (l2k_chunk.encoding) */
@@ -164,9 +153,7 @@ int l2k_decode_skeleton(const uint8_t *buf, size_t len, l2k_skeleton_frame *out)
 int l2k_decode_body(const uint8_t *buf, size_t len, l2k_body_frame *out);
 int l2k_decode_chunk(const uint8_t *buf, size_t len, l2k_chunk *out);
 
-/* --- image reassembly on the receiver ---
- * One assembler per image stream. It holds the newest frame being received; a chunk of a newer
- * frame discards an unfinished older one (latest wins, no retransmission). */
+/* --- image reassembly: one assembler per stream; a chunk of a newer frame discards an unfinished older one --- */
 typedef struct l2k_assembler {
     uint8_t *data;   /* caller storage */
     size_t capacity;

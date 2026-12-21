@@ -1,7 +1,4 @@
-/*
- * Unit test of the virtual sensor without the network: feeds the hub directly (as the receiver
- * would) and checks what the Kinect API gives back - events, frames, status, conversions.
- */
+/* The virtual sensor without the network: feeds the hub and checks what the Kinect API gives back. */
 #include "../core/l2kw.h"
 
 #include <math.h>

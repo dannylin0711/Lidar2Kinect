@@ -1,12 +1,5 @@
-/*
- * The vp4u interface between DanceAround's Unity code (VisionPoseForUnity.dll, C#) and the native
- * VisionPoseWrapper.dll it loads, API version 210. Declared from the facts in
- * windows/docs/vp4u-interface.md (read from the game's managed metadata and the original DLL's
- * exports) - not copied from any Konami or NEXT-SYSTEM header.
- *
- * x64 only. All callbacks and table functions are cdecl (= the one x64 convention). Strings are
- * ANSI char* (the C# side marshals them as LPStr). Every C# "bool" return is a 4-byte BOOL.
- */
+/* DanceAround's vp4u interface (API 210, x64), declared from the facts in docs/reference/games/dancearound.md;
+ * not copied from any vendor header. cdecl throughout, strings are ANSI char*, C# bools are 4-byte BOOLs. */
 #ifndef VP4U_ABI_H
 #define VP4U_ABI_H
 
@@ -76,7 +69,7 @@ typedef struct vp4u_image_desc {
 
 typedef struct vp4u_joint {
     int32_t state; /* VP4U_NOT_TRACKED / INFERRED / TRACKED */
-    float x, y, z; /* metres, see windows/docs/vp4u-interface.md "Coordinates" */
+    float x, y, z; /* metres, see docs/reference/games/dancearound.md "Coordinates" */
 } vp4u_joint;
 
 typedef struct vp4u_body {

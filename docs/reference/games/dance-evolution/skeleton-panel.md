@@ -65,5 +65,5 @@ SENSOR CHECK shows three 120×90 panels: RGB CAMERA (`[$CameraImage]`), 3D DEPTH
   see the player; an upside-down one would deliver upside-down images, which the game does not
   appear to flip (our upright silhouette is shown upright). To confirm: the rest of the reset logic
   (`0x10005063`…`0x10005234`, state at `0x103e5f20`) or a photo of a cabinet's Kinect mount.
-- Whether the judgement depends on the sensor height the way the SKELETON panel does (docs/01
+- Whether the judgement depends on the sensor height the way the SKELETON panel does (docs/reference/games/dance-evolution.md
   §7 points 3–4, port RE).

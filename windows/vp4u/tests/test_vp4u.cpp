@@ -1,7 +1,4 @@
-/*
- * Unit test of the Kinect v1 -> vp4u mapping (vp4u_map.cpp) with the shared synthetic figure:
- * axes, levelling of a tilted phone, the floor, the game's play area, the derived joints.
- */
+/* The body -> vp4u mapping with the synthetic figure: axes, levelling, floor, play area, derived joints. */
 #include "vp4u_map.h"
 
 #include <math.h>

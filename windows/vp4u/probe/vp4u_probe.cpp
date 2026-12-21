@@ -1,12 +1,4 @@
-/*
- * vp4u_probe - drives visionposewrapper.dll the way DanceAround's VisionPoseForUnity.dll does
- * (call order and arguments: windows/docs/vp4u-interface.md "Boot sequence") and checks what comes
- * back. With --sender it starts l2k_fake_sender on loopback and checks the skeleton stream too.
- *
- *   vp4u_probe [--check] [-t seconds] [--players n] [--sender path\l2k_fake_sender.exe] [--dll path]
- *
- * The DLL and the sender use the port in L2K_PORT (default 24810).
- */
+/* vp4u_probe - drives visionposewrapper.dll the way the game does. Options: windows/vp4u/README.md. */
 #include "vp4u_abi.h"
 
 #include <windows.h>

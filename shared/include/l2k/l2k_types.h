@@ -1,13 +1,5 @@
-/*
- * Lidar2Kinect shared library - data types.
- *
- * These are the Kinect-for-Windows-v1 ("NUI") concepts the translation layer produces,
- * in a platform-neutral form. They are NOT ABI copies of the NUI structs: the Windows
- * side converts them into NUI_SKELETON_FRAME / NUI_IMAGE_FRAME, the iPad game port
- * consumes them directly. See docs/03-virtual-kinect.md for the conventions.
- *
- * Portable C99, no dependencies, no allocation.
- */
+/* Lidar2Kinect - Kinect v1 data in a platform-neutral form (not ABI copies of the NUI structs).
+ * Conventions: docs/reference/coordinates.md. */
 #ifndef L2K_TYPES_H
 #define L2K_TYPES_H
 
@@ -116,11 +108,8 @@ typedef struct l2k_skeleton_frame {
     l2k_skeleton skeletons[L2K_SKELETON_SLOTS];
 } l2k_skeleton_frame;
 
-/* The 30-joint body (L2K_STREAM_BODY, docs/02 section 4b, docs/03 "The 30-joint body"): Kinect v2's 25
- * joints in its JointType order, then five face points - the joint set of DanceAround's vp4u interface
- * (windows/docs/vp4u-interface.md section 3). Same space, units and left / right as the Kinect v1 skeleton.
- * Joints 0..19 are Kinect v1's in the same order, except joint 2: v2's NECK lies between the shoulders and the
- * head, and v1's shoulder centre is v2's SPINE_SHOULDER (20). */
+/* The 30-joint body (docs/reference/coordinates.md section 4b): Kinect v2's 25 joints, then five face points.
+ * Same space and units as the skeleton; joints 0..19 match Kinect v1's except 2 (v1's shoulder centre is 20). */
 #define L2K_BODY_JOINT_COUNT 30
 
 enum {
@@ -179,7 +168,7 @@ typedef struct l2k_body_frame {
     l2k_body bodies[L2K_SKELETON_SLOTS];
 } l2k_body_frame;
 
-/* Virtual Kinect image sizes (what Dance Evolution opens; see docs/01). */
+/* Virtual Kinect image sizes (what Dance Evolution opens; see docs/reference/games/dance-evolution.md). */
 #define L2K_DEPTH_WIDTH 320
 #define L2K_DEPTH_HEIGHT 240
 #define L2K_COLOR_WIDTH 640

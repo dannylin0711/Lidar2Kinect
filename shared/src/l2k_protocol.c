@@ -1,4 +1,4 @@
-/* Lidar2Kinect wire protocol "L2K1" - reference encoder/decoder. See docs/02-wire-protocol.md. */
+/* Lidar2Kinect wire protocol "L2K1" - reference encoder/decoder. See docs/reference/protocol.md. */
 #include "l2k/l2k_protocol.h"
 
 #include <string.h>

@@ -174,7 +174,7 @@ centred on the play area lands in the middle of the game's play area.
 
 ## 6. Derived joints
 
-Since app 0.10.0 the sender sends the 30 joints itself (BODY, `docs/02` §4b): nose, eyes and ears
+Since app 0.10.0 the sender sends the 30 joints itself (BODY, `docs/reference/protocol.md` §4b): nose, eyes and ears
 from the camera (Vision 2D or ARKit) where it sees them, the rest placed with the formulas below,
 which moved into `shared/` (`l2k_mapper_body_frame`, `l2k_body_frame_from_skeleton`). The
 replacement uses a frame's BODY, and for a sender without BODY (or a lost BODY datagram) places the
@@ -284,3 +284,21 @@ not known yet; next: a crash dump with a stack.
 Also seen in run 2: a `NullReferenceException` in the
 game's own `Testmode4Unity.TMScene.Start` / `SuperFactorySetting.Start` (test mode), not in a
 wrapper call; its cause is not known.
+
+## 9. Checking a run with the app
+
+What to look at when the app feeds the game (until now only the test sender has):
+
+- **Connection.** The game log (`game\dev\raw\log\output_log.txt`) has
+  `l2k: sender "…" connected (offers …; asking for … at 60 frames/s)`.
+- **Which stream is used.** `l2k: pose frames from the sender's BODY stream (30 joints)` once BODY
+  frames arrive; `pose frames from SKELETON (the 10 extra joints placed on this PC)` for an app
+  without BODY.
+- **Rate.** `l2k.log` every 5 s: `game: last 5 s: pose frames N/s (… from BODY, … from SKELETON),
+  bodies per frame …`. 60 if the phone keeps up; the app's "Camera frames … used" line and its
+  receiver card ("Frames a second") show the phone's side.
+- **Position.** The game's player calibration logs `GamePlayerCalib:result pos (x, y, z)`; standing
+  about 2.3 m from a centred phone it should be near (0.55, −0.2, 2.3). With the test sender it
+  was (0.6, 0.0, 2.3) and (0.7, −0.2, 2.6) (§8).
+- **Left and right** (open point 1). Raise the right arm: the avatar should mirror it the way a
+  mirror would. If it is the other arm, set `[vp4u] mirror_x=1` and record the result in §7.
