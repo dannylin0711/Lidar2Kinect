@@ -26,13 +26,13 @@ The root `CLAUDE.md` applies. Shared agent material is in `docs/dev/` (`working-
 - How each source works, what was measured: `docs/reference/capture-sources.md`
 - Wire protocol: `docs/reference/protocol.md`; spaces, units, play areas: `docs/reference/coordinates.md`
 - What each game needs from the stream: `docs/reference/games/dance-evolution.md`,
-  `docs/reference/games/dancearound.md` (DanceAround: what it relies on, where to put the phone, what
-  to watch in its log)
+  `docs/reference/games/dancearound.md` (DanceAround: what it relies on, where to put the phone; what
+  to watch in its log is §9 "Checking a run with the app")
 - The app for a player: `docs/guide/the-app.md`
 
 ## Open on the Apple side
 
-1. Run the app against DanceAround (`docs/reference/games/dancearound.md`); left / right there is
+1. Run the app against DanceAround (`docs/reference/games/dancearound.md` §9); left / right there is
    open point 1 on the Windows side.
 2. On a device: whether Vision keeps up with 60 frames a second; the face points on a person; the
    limb-depth rule of 0.9.4.
