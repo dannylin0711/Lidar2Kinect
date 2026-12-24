@@ -70,7 +70,8 @@ enum {
     L2K_CONSUMER_SPICE_HOOK = 2,  /* windows: hook DLL loaded by spice2x */
     L2K_CONSUMER_FAKE_KINECT = 3, /* windows: replacement Kinect10.dll */
     L2K_CONSUMER_GAME_PORT = 4,   /* iPad game port receiving from another device */
-    L2K_CONSUMER_VP4U = 5         /* windows: DanceAround's VisionPoseWrapper.dll replacement (windows/vp4u) */
+    L2K_CONSUMER_VP4U = 5,        /* windows: DanceAround's VisionPoseWrapper.dll replacement (windows/vp4u) */
+    L2K_CONSUMER_OPENNI = 6       /* windows: DANZ BASE's OpenNI.dll replacement (windows/openni) */
 };
 
 /* l2k_config.skeleton_flags: same bits as NUI_SKELETON_TRACKING_FLAG_* (informational in v1) */

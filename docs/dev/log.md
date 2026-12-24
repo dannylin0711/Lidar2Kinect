@@ -4,6 +4,22 @@ Newest first. Each side adds its own entries; the Windows side also keeps `docs/
 Until 2026-12-21 this file was `docs/04-status.md`; older entries name the old paths in places
 (rewritten where they were plain file references).
 
+## 2026-12-24 — DANZ BASE: OpenNI.dll in place of the Xtion Pro Live (Windows side)
+
+- **New: `windows/openni`**, a 32-bit `OpenNI.dll` for DANZ BASE (M-154FA). It exports the 398
+  functions the game declares and answers NITE's skeleton calls itself. What the game asks of it:
+  `docs/reference/games/danz-base.md`.
+- **`shared/`:** `L2K_CONSUMER_OPENNI` = 6 and `L2K_GAME_DANZ_BASE` = 2 with its play area. No packet
+  layout changed and the golden packets are the same.
+- **`windows/`:** the part of `core/` without the Kinect is now its own library, `l2kw_base`, in the
+  32-bit build too.
+- **Verified (Windows):** x86 ctest 6/6 (new: `openni_map`, `openni_probe`), x64 ctest 4/4, no
+  compiler warnings. The game's own `XtionSystem.exe`, run from a copy, tracks one and two test
+  players through the DLL (details in `log-windows.md`).
+- **Not verified:** `DanzBase.exe` and a song; the app; anything on the Mac. `swift test` and
+  `make -C shared test` have to be run there because `shared/` changed.
+- **For the Mac:** add DANZ BASE to `L2KGame` (`ios/CLAUDE.md`, item 5).
+
 ## 2026-12-21 (2) — ios/ comments trimmed, docs for people (Apple side)
 
 Branch `docs-for-humans-ios` (commit 7cfe2d1), to be merged with the Windows side's

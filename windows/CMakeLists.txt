@@ -2,7 +2,7 @@
 #   cmake -S windows -B build/windows -A Win32
 #   cmake --build build/windows --config Release
 #   ctest --test-dir build/windows -C Release --output-on-failure
-# Output: build/windows/bin/<config>/  Kinect10.dll, l2k_spicehook.dll, l2k_probe.exe, tools.
+# Output: build/windows/bin/<config>/  Kinect10.dll, l2k_spicehook.dll, OpenNI.dll, the probes, tools.
 cmake_minimum_required(VERSION 3.15)
 project(lidar2kinect_windows C CXX)
 
@@ -20,17 +20,20 @@ set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 enable_testing()
 add_subdirectory(../shared shared)
 
-# ---- core: receiver + virtual sensor ----
-add_library(l2kw_core STATIC
+# ---- base: config, log, receiver (no Kinect); each DLL links its own hub ----
+add_library(l2kw_base STATIC
     core/l2kw_util.cpp
     core/l2kw_receiver.cpp
-    core/l2kw_sensor.cpp
-    core/l2kw_convert.cpp
     core/l2kw_jpeg.cpp
     core/l2kw_dnssd.cpp)
-target_include_directories(l2kw_core PUBLIC core)
-target_link_libraries(l2kw_core PUBLIC l2k ws2_32 windowscodecs ole32 oleaut32)
-target_compile_definitions(l2kw_core PUBLIC WIN32_LEAN_AND_MEAN NOMINMAX _CRT_SECURE_NO_WARNINGS _WINSOCK_DEPRECATED_NO_WARNINGS)
+target_include_directories(l2kw_base PUBLIC core)
+target_link_libraries(l2kw_base PUBLIC l2k ws2_32 windowscodecs ole32 oleaut32)
+target_compile_definitions(l2kw_base PUBLIC WIN32_LEAN_AND_MEAN NOMINMAX _CRT_SECURE_NO_WARNINGS _WINSOCK_DEPRECATED_NO_WARNINGS)
+target_compile_options(l2kw_base PRIVATE /W4 /wd4100)
+
+# ---- core: the virtual Kinect ----
+add_library(l2kw_core STATIC core/l2kw_sensor.cpp core/l2kw_convert.cpp)
+target_link_libraries(l2kw_core PUBLIC l2kw_base)
 target_compile_options(l2kw_core PRIVATE /W4 /wd4100)
 
 # ---- 2b: Kinect10.dll ----
@@ -41,6 +44,20 @@ target_link_libraries(kinect10 PRIVATE l2kw_core)
 # ---- 2a: spice2x hook ----
 add_library(l2k_spicehook SHARED spicehook/spicehook.cpp)
 target_link_libraries(l2k_spicehook PRIVATE l2kw_core)
+
+# ---- OpenNI.dll for DANZ BASE ----
+add_library(openni_map STATIC openni/xn_map.cpp)
+target_include_directories(openni_map PUBLIC openni)
+target_link_libraries(openni_map PUBLIC l2k)
+target_compile_options(openni_map PRIVATE /W4)
+add_library(openni SHARED openni/openni.cpp openni/xn_hub.cpp openni/openni.def)
+set_target_properties(openni PROPERTIES OUTPUT_NAME OpenNI)
+target_link_libraries(openni PRIVATE l2kw_base openni_map)
+target_compile_options(openni PRIVATE /W4 /wd4100)
+add_executable(openni_probe openni/probe/openni_probe.cpp)
+target_include_directories(openni_probe PRIVATE openni)
+target_compile_definitions(openni_probe PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX _CRT_SECURE_NO_WARNINGS)
+add_dependencies(openni_probe openni l2k_fake_sender)
 
 # ---- probe: imports Kinect10.dll by ordinal, like gamekdm.dll ----
 set(GAME_IMPLIB ${CMAKE_CURRENT_BINARY_DIR}/kinect10_game.lib)
@@ -71,7 +88,12 @@ add_test(NAME probe_stream
     COMMAND l2k_probe --check -t 8 --players 2 --sender $<TARGET_FILE:l2k_fake_sender> --jpeg ${TESTCARD})
 add_test(NAME probe_reconnect
     COMMAND l2k_probe --check --reconnect -t 6 --players 1 --sender $<TARGET_FILE:l2k_fake_sender> --jpeg ${TESTCARD})
-set_tests_properties(probe_stream probe_reconnect PROPERTIES
+add_executable(test_openni openni/tests/test_openni.cpp)
+target_link_libraries(test_openni PRIVATE openni_map)
+add_test(NAME openni_map COMMAND test_openni)
+add_test(NAME openni_probe
+    COMMAND openni_probe --check -t 6 --players 2 --sender $<TARGET_FILE:l2k_fake_sender> --jpeg ${TESTCARD})
+set_tests_properties(probe_stream probe_reconnect openni_probe PROPERTIES
     ENVIRONMENT "L2K_PORT=24811;L2K_INI=none.ini"
     RUN_SERIAL TRUE
     TIMEOUT 90)

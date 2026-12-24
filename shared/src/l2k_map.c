@@ -45,7 +45,11 @@ void l2k_map_params_default(l2k_map_params *p) {
 }
 
 int l2k_game_of_consumer(uint8_t consumer_kind) {
-    return consumer_kind == L2K_CONSUMER_VP4U ? L2K_GAME_DANCEAROUND : L2K_GAME_DANCE_EVOLUTION;
+    switch (consumer_kind) {
+    case L2K_CONSUMER_VP4U: return L2K_GAME_DANCEAROUND;
+    case L2K_CONSUMER_OPENNI: return L2K_GAME_DANZ_BASE;
+    default: return L2K_GAME_DANCE_EVOLUTION;
+    }
 }
 
 void l2k_map_params_set_game(l2k_map_params *p, int game) {
@@ -59,6 +63,16 @@ void l2k_map_params_set_game(l2k_map_params *p, int game) {
         p->norm_distance = 2.30f; /* the play area's centre */
         p->norm_spacing = 0.61f;  /* unused: the game takes one player */
         p->norm_reach = 0.40f;    /* the play area reaches 0.505 m before and behind */
+    } else if (game == L2K_GAME_DANZ_BASE) {
+        /* where the game takes a player on and lets them use its menus (docs/reference/games/danz-base.md section 4) */
+        p->area_near = 2.10f;       /* "move back" shows nearer than 2.0 m */
+        p->area_far = 3.00f;        /* the game accepts up to 3.1 m */
+        p->area_half_width = 0.70f; /* one player: +-0.8 m; two: 1P left, 2P right, each to 1.0 m */
+        p->area_hip_min = 0.40f;    /* the game accepts a body 1.5 m above or below the sensor */
+        p->area_hip_max = 1.60f;
+        p->norm_distance = 2.55f;
+        p->norm_spacing = 0.50f;
+        p->norm_reach = 0.45f;
     } else {
         /* Dance Evolution (docs/reference/games/dance-evolution.md section 7) */
         p->area_near = 1.90f;      /* the game accepts 1.80 .. 3.20 m: stay 10 cm inside */

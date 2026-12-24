@@ -60,7 +60,7 @@ l2k_dump [-p port] [-s streams] [-m depth_mode] [-r rate] [-k consumer_kind] [-o
 | `-s` | stream bits wanted: 1 skeleton, 2 depth, 4 colour, 8 30-joint body (default 7) |
 | `-m` | 0 = depth on player pixels only (default), 1 = full depth |
 | `-r` | skeleton / body frames a second to ask for (default 0 = the sender's default, 30) |
-| `-k` | consumer kind to announce (default 1, monitor; 5 = DanceAround, to see what the app sends it) |
+| `-k` | consumer kind to announce (default 1, monitor; 5 = DanceAround, 6 = DANZ BASE, to see what the app sends them) |
 | `-o` | write the newest depth image (`depth.pgm`, 16-bit mm; `players.pgm`) and colour image (`color.jpg`) there |
 | `-t` | stop after this many seconds (default: run until stopped) |
 

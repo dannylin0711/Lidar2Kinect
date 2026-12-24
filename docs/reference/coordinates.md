@@ -154,15 +154,20 @@ depends on where the player stands rather than on the pose is not read from the 
 **The game decides the play area (since 2026-11-26).** The box above and the 2.5 m standing point
 are Dance Evolution's. DanceAround (`windows/vp4u`) takes a player whose spine base is 1.80–2.81 m
 from the phone and within 0.9 m of its axis (its play area with windows/vp4u's default placement of
-the phone, `docs/reference/games/dancearound.md` §5), and it takes one player, the nearest. The receiver
-says which game it feeds by its CONFIG `consumer_kind` (5 = DanceAround, anything else = Dance
-Evolution; `l2k_game_of_consumer`), and `l2k_map_params_set_game` sets the play area and the standing
-point to match:
+the phone, `docs/reference/games/dancearound.md` §5), and it takes one player, the nearest. DANZ BASE
+(`windows/openni`) takes players 1.70–3.10 m away and within 0.8 m of the axis, and asks them to step
+back nearer than 2.0 m (`docs/reference/games/danz-base.md` §4). The receiver says which game it
+feeds by its CONFIG `consumer_kind` (5 = DanceAround, 6 = DANZ BASE, anything else = Dance Evolution;
+`l2k_game_of_consumer`), and `l2k_map_params_set_game` sets the play area and the standing point to
+match:
 
 | | fit keeps the hips within | standing point | reach | players |
 |---|---|---|---|---|
 | Dance Evolution | 1.90–3.10 m, ±1.15 m | 2.5 m (two players ±0.61 m) | 0.5 m | 1 or 2 |
 | DanceAround | 1.90–2.70 m, ±0.80 m | 2.3 m | 0.4 m | 1 |
+| DANZ BASE | 2.10–3.00 m, ±0.70 m | 2.55 m (two players ±0.50 m) | 0.45 m | 1 or 2 |
+
+The app does not have the DANZ BASE case yet (2026-12-24): it uses Dance Evolution's row for it.
 
 The app follows the connected receiver (`L2KSession` sets `L2KPipeline.game`) and keeps the last
 receiver's game while none is connected; `-l2kGame 1` starts it on DanceAround. If `phone_x` /

@@ -6,6 +6,24 @@ KDM-2016021900 with spice2x 2026-10-30 in `F:\BEMANI\DEA\KDM-2016021900\contents
 DanceAround UDN-2022062801 dump in `F:\BEMANI\UDN-001-2022062801`, a spice2x runner for it in
 `F:\下載\runner-dar-spice-`; GPU RTX 4070 Ti.
 
+## 2026-12-24 — DANZ BASE: OpenNI.dll (builds, tests pass, runs in the game's sensor process)
+
+Game: DANZ BASE M-154FA, dump in `G:\BEMANISO\M-154FA\Project` (not changed).
+
+- The game reads its Xtion in a second program, `XtionSystem.exe`, and takes the result from shared
+  memory. Only `OpenNI.dll` is replaced; the NITE DLLs are never called by the game.
+- `openni_probe --check` (two players, test card): start-up in the game's order, a user found,
+  calibrated and tracked, joints upright with the player's left at -x, every update under 16 ms, both
+  users lost after the sender is killed, shutdown and late finalizer calls.
+- **In the game's process:** a copy of `XtionSystem.exe` + `XtionSystem_Data` with the new DLL,
+  `-batchmode`, port 24815, `l2k_fake_sender -n 2`, read with `openni_probe --watch`: sensor OK, 25
+  updates a second of 0.02–0.03 ms (worst 1.73), a user tracked 0.04 s after
+  appearing in the play area (0.57 s for one who appeared just outside it).
+  Two-player flag set by hand: 1P is the left player, 2P the right one, silhouettes red and green
+  in the right places, the test card upright with its colours in order. Sender killed: both lost;
+  sender back with one player: tracked again. No errors in the game's log.
+- **Not run:** `DanzBase.exe`, a song, the app.
+
 ## 2026-11-26 (2) — vp4u adopts kind 5, rate 60 and BODY (app 0.10.0)
 
 Following `docs/dev/briefs/windows.md` "DanceAround: what the Apple side added":

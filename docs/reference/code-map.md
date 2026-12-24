@@ -8,6 +8,7 @@ its own README with a file-by-file list:
 | `shared/` | C99, no dependencies | iOS (through Swift), Windows x86 and x64, macOS / Linux tools | [shared/README.md](../../shared/README.md) |
 | `ios/` | Swift | the iPhone / iPad app and the `L2KKit` Swift package | [ios/README.md](../../ios/README.md) |
 | `windows/` | C++17 | `Kinect10.dll`, `l2k_spicehook.dll` (x86) | [windows/README.md](../../windows/README.md) |
+| `windows/openni/` | C++17 | `OpenNI.dll` (x86) | [windows/openni/README.md](../../windows/openni/README.md) |
 | `windows/vp4u/` | C++17 | `visionposewrapper.dll` (x64) | [windows/vp4u/README.md](../../windows/vp4u/README.md) |
 
 `Package.swift` at the root builds `shared/` and `ios/Sources/L2KKit` as a Swift package, so
@@ -56,7 +57,7 @@ its own README with a file-by-file list:
    hands the newest data to the consumer through the `hub_*` functions declared in
    `windows/core/l2kw_base.h`.
 6. **The consumer** links its own hub: the virtual Kinect for Dance Evolution, the vp4u wrapper
-   for DanceAround. A new game means a new consumer behind the same hub interface.
+   for DanceAround, and `windows/openni/xn_hub.cpp` for DANZ BASE (not in the drawing). A new game means a new consumer behind the same hub interface.
 
 ## Where to look for…
 
@@ -69,5 +70,6 @@ its own README with a file-by-file list:
 | what each capture source does | `ios/Sources/L2KKit/*Source.swift`, [capture-sources.md](capture-sources.md) |
 | what Dance Evolution calls and expects | `windows/core/l2kw_sensor.cpp`, [games/dance-evolution.md](games/dance-evolution.md) |
 | what DanceAround calls and expects | `windows/vp4u/vp4u_wrapper.cpp`, [games/dancearound.md](games/dancearound.md) |
+| what DANZ BASE calls and expects | `windows/openni/openni.cpp`, [games/danz-base.md](games/danz-base.md) |
 | the test figure | `shared/src/l2k_synth.c` |
 | golden packets both sides must match | `shared/tests/vectors/` |

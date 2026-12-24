@@ -36,7 +36,8 @@ Lidar2Kinect/
 │   │       │   ├── no-sender.md ......... what the game sees with no phone connected
 │   │       │   ├── smoothing.md ......... shared/'s smoothing vs Microsoft's, measured
 │   │       │   └── skeleton-panel.md .... sensor height and tilt as the game sees them
-│   │       └── dancearound.md ....... what DanceAround asks of its VisionPose wrapper
+│   │       ├── dancearound.md ....... what DanceAround asks of its VisionPose wrapper
+│   │       └── danz-base.md ......... what DANZ BASE asks of its Xtion (OpenNI)
 │   └── dev/ ......................... working on it                                          maintainers, agents
 │       ├── working-here.md .......... the rules: shared contract, where text goes, comments
 │       ├── open-questions.md ........ what is not known yet
@@ -48,6 +49,7 @@ Lidar2Kinect/
 ├── ios/README.md .................... the Swift package and app, file by file                developers
 ├── ios/CLAUDE.md .................... brief for the Apple agent                               agents
 ├── windows/README.md ................ receiver and Kinect DLLs, file by file                  developers
+├── windows/openni/README.md ......... DANZ BASE's DLL, file by file                           developers
 └── windows/vp4u/README.md ........... DanceAround's DLL, file by file                         developers
 ```
 
@@ -72,6 +74,7 @@ Lidar2Kinect/
 | [games/dance-evolution.md](reference/games/dance-evolution.md) | what Dance Evolution asks of the Kinect, read from the game |
 | [games/dance-evolution/](reference/games/dance-evolution) | Kinect10.dll's exports, spice2x, behaviour without a phone, smoothing, sensor placement |
 | [games/dancearound.md](reference/games/dancearound.md) | what DanceAround asks of its VisionPose wrapper, read from the game |
+| [games/danz-base.md](reference/games/danz-base.md) | what DANZ BASE asks of its Xtion Pro Live (OpenNI), read from the game |
 
 ## Development notes — for the people and agents working on it
 

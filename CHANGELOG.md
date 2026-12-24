@@ -5,6 +5,10 @@ and how, is in [docs/dev/log.md](docs/dev/log.md).
 
 ## Unreleased
 
+- **DANZ BASE**: a replacement `OpenNI.dll` (32-bit) stands in for the ASUS Xtion Pro Live; no
+  sensor, driver or NITE is needed. The game's own sensor process was run on it with the test
+  sender and tracked one and two players. The game itself has not been played with it, and the
+  app does not know this game's play area yet.
 - Documentation reorganised: a guide for players ([docs/guide](docs/guide)), a reference for
   developers ([docs/reference](docs/reference)) and the working notes ([docs/dev](docs/dev)).
   Long explanations moved out of the source code into those documents. No change in behaviour.

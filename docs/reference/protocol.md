@@ -70,7 +70,7 @@ HELLO once it knows the sender's address.
 | 24 | u64 | receiver_time_us — the receiver's clock now |
 | 32 | u32 | streams — stream bits wanted |
 | 36 | u32 | skeleton_flags — the game's `NUI_SKELETON_TRACKING_FLAG_*` bits (informational in version 1) |
-| 40 | u8 | consumer_kind — 0 unknown, 1 monitor, 2 spice2x hook, 3 fake Kinect10.dll, 4 game port, 5 DanceAround's vp4u wrapper |
+| 40 | u8 | consumer_kind — 0 unknown, 1 monitor, 2 spice2x hook, 3 fake Kinect10.dll, 4 game port, 5 DanceAround's vp4u wrapper, 6 DANZ BASE's OpenNI.dll |
 | 41 | u8 | depth_mode — 0 depth on player pixels only, 1 full depth |
 | 42 | u8 | color_quality — JPEG quality 1…100, 0 = sender's default |
 | 43 | u8 | rate — SKELETON / BODY frames per second wanted, 0 = the sender's default, 30 (until 2026-11-26 this byte was reserved and always 0) |
@@ -79,12 +79,13 @@ HELLO once it knows the sender's address.
 Stream bits: `0x1` skeleton, `0x2` depth + player index (320×240), `0x4` colour (640×480), `0x8` 30-joint
 bodies (§4b).
 
-**consumer_kind** tells the sender which game it feeds: kind 5 is DanceAround, every other kind Dance
-Evolution. The app takes that game's play area and standing point (`docs/reference/coordinates.md` "Play area").
+**consumer_kind** tells the sender which game it feeds: kind 5 is DanceAround, 6 is DANZ BASE,
+every other kind Dance Evolution. The app takes that game's play area and standing point (`docs/reference/coordinates.md` "Play area").
 
 **rate.** The sender sends at most this many SKELETON and BODY frames a second, fewer when its source is
 slower (a camera at 30 frames a second gives 30). Images (DEPTH, COLOR) stay at 30 a second at most. A
-Kinect game keeps 0; DanceAround's cameras ran at 60.
+Kinect game keeps 0; DanceAround's cameras ran at 60, and DANZ BASE's
+DLL asks for 60 so that each of the game's updates finds a fresh frame.
 
 ## 4. SKELETON (type 0x10)
 

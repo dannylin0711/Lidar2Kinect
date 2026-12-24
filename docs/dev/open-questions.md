@@ -3,7 +3,7 @@
 What is not known yet, in one place. Each entry links to where it is discussed in full. When one
 is settled, strike it through here with the date, and update the reference doc.
 
-## Both games
+## Dance Evolution and DanceAround
 
 - **Left and right.** Which side the Kinect SDK and VisionPose call "left" is taken to be the
   player's own left; Vision's left / right were checked on a picture to be the person's own. Not
@@ -40,6 +40,17 @@ From [dancearound.md §7](../reference/games/dancearound.md#7-open):
 - Recovery from error 11 / 12 with `no_sender=missing`.
 - `vp4uPreboot`'s second and third arguments.
 - Whether the game uses the face or hand joints for anything but drawing.
+
+## DANZ BASE
+
+From [danz-base.md §7](../reference/games/danz-base.md#7-open):
+
+- **The game itself has not been run** on the new `OpenNI.dll`, only its sensor process
+  (`XtionSystem.exe`) with the test sender; and nothing with the app.
+- Where NITE puts the torso, neck, hands and feet compared with the Kinect joints. The torso matters
+  most: every joint is judged relative to it.
+- Whether the joints are steady enough without the smoothing the game asks for.
+- Whether 1P and 2P keep their sides when two people cross.
 
 ## The app
 

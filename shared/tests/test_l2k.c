@@ -1048,6 +1048,7 @@ static void test_games(void) {
     CHECK(l2k_game_of_consumer(L2K_CONSUMER_FAKE_KINECT) == L2K_GAME_DANCE_EVOLUTION);
     CHECK(l2k_game_of_consumer(L2K_CONSUMER_SPICE_HOOK) == L2K_GAME_DANCE_EVOLUTION);
     CHECK(l2k_game_of_consumer(L2K_CONSUMER_GAME_PORT) == L2K_GAME_DANCE_EVOLUTION);
+    CHECK(l2k_game_of_consumer(L2K_CONSUMER_OPENNI) == L2K_GAME_DANZ_BASE);
 
     /* Dance Evolution's values are the defaults; setting a game leaves every other field alone */
     l2k_map_params_default(&a);
@@ -1083,6 +1084,17 @@ static void test_games(void) {
     l2k_mapper_init(&m, &a);
     for (frame = 0; frame < 3; frame++, t += 33333) l2k_mapper_map(&m, &moved, 1, up, 0, t, L2K_SOURCE_SYNTHETIC, &f);
     CHECK(nearly(f.skeletons[0].position.z, 2.30f, 1e-4f) && nearly(f.skeletons[0].position.x, 0.0f, 1e-4f));
+
+    /* DANZ BASE: every place the fit or the standing point can put a player is one the game accepts */
+    l2k_map_params_default(&a);
+    a.fit_play_area = 1;
+    l2k_map_params_set_game(&a, L2K_GAME_DANZ_BASE);
+    CHECK(a.area_near > 2.0f && a.area_far < 3.1f && a.area_half_width < 0.8f);
+    CHECK(a.norm_distance - a.norm_reach > 2.0f && a.norm_distance + a.norm_reach < 3.1f);
+    CHECK(a.norm_spacing - a.norm_reach > 0.0f && a.norm_spacing + a.norm_reach < 1.0f && a.norm_reach < 0.8f);
+    l2k_mapper_init(&m, &a);
+    l2k_mapper_map(&m, &moved, 1, up, 0, 0, L2K_SOURCE_SYNTHETIC, &f);
+    CHECK(nearly(f.skeletons[0].position.x, 0.70f, 1e-5f) && nearly(f.skeletons[0].position.z, 3.00f, 1e-5f));
 }
 
 /* Distance between two points. */

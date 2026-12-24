@@ -2,12 +2,13 @@
 
 ## The problem
 
-Two arcade dance games watch the player with a camera that is hard to get today:
+Three arcade dance games watch the player with a camera that is hard to get today:
 
 | Game | Original sensor | Why it is a problem |
 |---|---|---|
 | **Dance Evolution Arcade** (Konami) | an Xbox 360 Kinect (Kinect v1) and Microsoft's Kinect runtime | the Kinect v1 is long discontinued; without its runtime the game does not even start |
 | **DanceAround** (Konami) | two Intel RealSense cameras and NEXT-SYSTEM's VisionPose body tracker | VisionPose runs on TensorRT 7.2, which has no support for RTX 40 cards, and needs a licence tied to the original hardware |
+| **DANZ BASE** | an ASUS Xtion Pro Live, read through OpenNI and NITE | the Xtion is no longer made, and it needs its own driver and NITE installed |
 
 Lidar2Kinect replaces the sensor with an **iPhone or iPad**. The phone tracks the player with its
 camera (and its LiDAR, where it has one) and streams the body over the local network. On the game
@@ -30,6 +31,7 @@ The game is not modified. It loads what it thinks is its usual sensor library.
  │     │  turn into Kinect data      │  depth, colour   │   Dance Evolution  (Kinect10.dll)    │
  │     ▼  (shared C library)         │  ◀────────────── │   DanceAround      (visionposewrapper│
  │  sender                           │   what to send   │                     .dll)            │
+ │                                   │                  │   DANZ BASE        (OpenNI.dll)      │
  └───────────────────────────────────┘                  └──────────────────────────────────────┘
 ```
 
@@ -66,8 +68,9 @@ Each game gets a DLL that imitates the one library it uses for its sensor:
 | Dance Evolution | `Kinect10.dll` (32-bit) | Microsoft's Kinect for Windows runtime 1.8: sensor object, skeleton, depth and colour streams, status events |
 | Dance Evolution (alternative) | `l2k_spicehook.dll` | the same, hooked in through spice2x instead of replacing the file |
 | DanceAround | `visionposewrapper.dll` (64-bit) | the VisionPose wrapper's API version 210: cameras, calibration, pose callbacks |
+| DANZ BASE | `OpenNI.dll` (32-bit) | OpenNI 1.5 with NITE's skeleton: users, calibration, joints, silhouette, colour picture |
 
-All three share one receiver (`windows/core`). There is also an iPad port of Dance Evolution (in a
+All of them share one receiver (`windows/core`). There is also an iPad port of Dance Evolution (in a
 separate repository) that uses the phone-side library directly, with no network in between.
 
 ## Design choices

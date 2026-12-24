@@ -6,7 +6,7 @@
 | shared tools (`l2k_dump`, `l2k_fake_sender`) | macOS / Linux | `make -C shared` → `build/shared/` |
 | Swift package `L2KKit` + tests | macOS | `swift test` |
 | the app | macOS, Xcode | `cd ios && xcodegen generate` (only after editing `project.yml`), then open `ios/Lidar2Kinect.xcodeproj` |
-| Dance Evolution DLLs (x86) | Windows, Visual Studio 2022 | `cmake -S windows -B build/windows -A Win32` |
+| Dance Evolution and DANZ BASE DLLs (x86) | Windows, Visual Studio 2022 | `cmake -S windows -B build/windows -A Win32` |
 | DanceAround DLL (x64) | Windows, Visual Studio 2022 | `cmake -S windows/vp4u -B build/vp4u -A x64` |
 
 ## Windows
@@ -59,5 +59,5 @@ build/shared/l2k_dump &
 build/shared/l2k_fake_sender -n 2 -j shared/tests/vectors/testcard_640x480.jpg 127.0.0.1
 ```
 
-`l2k_fake_sender` also feeds either game in place of the phone, and `l2k_probe` / `vp4u_probe`
-drive the DLLs the way the games do.
+`l2k_fake_sender` also feeds any of the games in place of the phone, and `l2k_probe` / `openni_probe` /
+`vp4u_probe` drive the DLLs the way the games do.

@@ -1,6 +1,6 @@
 # The PC side: settings, log, troubleshooting
 
-Each DLL (`Kinect10.dll`, `l2k_spicehook.dll`, `visionposewrapper.dll`) reads an optional
+Each DLL (`Kinect10.dll`, `l2k_spicehook.dll`, `visionposewrapper.dll`, `OpenNI.dll`) reads an optional
 `l2k.ini` from its own folder and writes `l2k.log` there. Every setting is optional; the defaults
 are what was tested in the games.
 
@@ -17,7 +17,8 @@ name=               ; the name the app shows; default: the computer's name
 verbose=0           ; 1 = log every call the game makes, not only the 5-second summaries
 ```
 
-Dance Evolution only (ignored by DanceAround's DLL):
+Dance Evolution (DanceAround's DLL ignores these; DANZ BASE's uses the last three, and always shows a
+sensor that sees nobody while no phone is connected):
 
 ```ini
 no_sender=missing   ; missing | idle — what the game sees while no phone is connected (below)
@@ -76,6 +77,10 @@ Rewritten at each start. Lines look like `[seconds thread] text`.
   write `l2k.log` next to the DLL (spice2x redirects the game's files), it writes
   `dev/raw/log/l2k.log` inside the game's file system instead; the game log says where.
 
+- DANZ BASE's DLL logs `game: …` lines for the nodes the game creates, each player found, tracked and
+  lost, and every 5 s the updates per second and how long they take. The log starts afresh whenever
+  the game restarts its sensor process.
+
 A good Dance Evolution start looks like: `NuiGetSensorCount -> 0`, `HELLO from …`,
 `status: sender present -> device status callback`, `NuiGetSensorCount -> 1`, `NuiInitialize(0xb)`,
 two `NuiImageStreamOpen`, `NuiSkeletonTrackingEnable(…)`, then about 150 frames per stream per 5 s.
@@ -92,6 +97,8 @@ two `NuiImageStreamOpen`, `NuiSkeletonTrackingEnable(…)`, then about 150 frame
 | DanceAround crashes when a song starts (`D3D10Warp.dll_unloaded`) | `pin_d3d10warp=0`; set it back to 1 |
 | DanceAround does not see the player | Not about 2.3 m from the phone, or the phone not centred; adjust `phone_z` / `phone_x` |
 | Left and right swapped in DanceAround | `mirror_x=1` (not yet confirmed with a person either way) |
+| DANZ BASE shows its sensor error page | `XtionSystem.exe` did not start, or stopped: look for `l2k.log` next to it. No `game: xnInit` line means the replacement `OpenNI.dll` is not the one loaded |
+| DANZ BASE does not take the player on | Standing outside 1.7–3.1 m / ±0.8 m |
 
 ## Building and testing
 

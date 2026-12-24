@@ -93,10 +93,11 @@ void l2k_map_params_default(l2k_map_params *params);
 /* The games a receiver can feed; each has its own play area and standing point. */
 enum {
     L2K_GAME_DANCE_EVOLUTION = 0,
-    L2K_GAME_DANCEAROUND = 1
+    L2K_GAME_DANCEAROUND = 1,
+    L2K_GAME_DANZ_BASE = 2
 };
 
-/* DanceAround for L2K_CONSUMER_VP4U, Dance Evolution for every other consumer kind. */
+/* DanceAround for L2K_CONSUMER_VP4U, DANZ BASE for L2K_CONSUMER_OPENNI, else Dance Evolution. */
 int l2k_game_of_consumer(uint8_t consumer_kind);
 
 /* Sets the play area and standing point (area_*, norm_distance, norm_spacing, norm_reach) of `game`. */

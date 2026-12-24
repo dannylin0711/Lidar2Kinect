@@ -11,6 +11,7 @@ install and configure them: [docs/guide/setup.md](../docs/guide/setup.md),
 | `core/` | static library (x86; the base part also x64) | the receiver and the virtual Kinect, shared by everything below |
 | `kinect10/` | `Kinect10.dll` (x86) | **Dance Evolution**: replaces Microsoft's Kinect runtime DLL; all 26 exports at their original ordinals |
 | `spicehook/` | `l2k_spicehook.dll` (x86) | **Dance Evolution**, alternative: loaded by spice2x with `-k`, redirects the game's Kinect imports to the core |
+| `openni/` | `OpenNI.dll` (x86) | **DANZ BASE**: replaces the OpenNI library it reads its Xtion Pro Live with ([openni/README.md](openni/README.md)) |
 | `vp4u/` | `visionposewrapper.dll` (x64), own CMake project | **DanceAround**: replaces its VisionPose wrapper ([vp4u/README.md](vp4u/README.md)) |
 | `probe/` | `l2k_probe.exe` | drives `Kinect10.dll` exactly the way the game does; the main regression test |
 | `tests/` | `test_core.exe` | the virtual sensor without the network |
@@ -69,6 +70,8 @@ Everything lands in `build/windows/bin/Release/`. The tests:
 | `core` | the virtual sensor without the network: conversions, events, status, depth from the skeleton |
 | `probe_stream` | `l2k_probe` against `Kinect10.dll` fed by `l2k_fake_sender`: 30 frames a second of all three streams with two players |
 | `probe_reconnect` | the phone saying goodbye, coming back through the status callback, and going silent |
+| `openni_map` | DANZ BASE: joints, silhouette, picture and projection |
+| `openni_probe` | `openni_probe` calls `OpenNI.dll` in DANZ BASE's order, two players from `l2k_fake_sender`: start-up, calibration, tracking, update time, loss, shutdown |
 
 DanceAround's DLL is a separate 64-bit build: [vp4u/README.md](vp4u/README.md).
 
