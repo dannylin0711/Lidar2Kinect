@@ -26,7 +26,7 @@ The root `CLAUDE.md` applies. Shared agent material is in `docs/dev/` (`working-
 - How each source works, what was measured: `docs/reference/capture-sources.md`
 - Wire protocol: `docs/reference/protocol.md`; spaces, units, play areas: `docs/reference/coordinates.md`
 - What each game needs from the stream: `docs/reference/games/dance-evolution.md`,
-  `docs/reference/games/dancearound.md` (DanceAround: what it relies on, where to put the phone; what
+  `docs/reference/games/danz-base.md`, `docs/reference/games/dancearound.md` (DanceAround: what it relies on, where to put the phone; what
   to watch in its log is §9 "Checking a run with the app")
 - The app for a player: `docs/guide/the-app.md`
 
@@ -39,10 +39,5 @@ The root `CLAUDE.md` applies. Shared agent material is in `docs/dev/` (`working-
 3. Hand tips and thumbs from the picture (Vision's hand pose) — only if DanceAround turns out to use
    the hands.
 4. The LiDAR depth source with a person in view; why body tracking shows no skeleton.
-5. **From the Windows side (2026-12-24):** `shared/` has a third game, DANZ BASE
-   (`L2K_GAME_DANZ_BASE` = 2, from consumer kind 6). Please add its case to `L2KGame` with its name
-   and texts; `l2k_map_params_set_game` already has the play area. It takes 1 or 2 players, like
-   Dance Evolution, and asks for 60 skeletons a second, depth and colour, but not BODY. Until then
-   the app treats it as Dance Evolution, whose fit lets a player stand up to 1.15 m to the side
-   (DANZ BASE takes 0.8 m) and as near as 1.9 m (it asks for 2 m).
-   What the game needs: `docs/reference/games/danz-base.md`.
+5. Run the app against DANZ BASE (`windows/openni`, `docs/reference/games/danz-base.md` §6–7).
+   `L2KGame.danzBase` has existed since 2026-12-25 and is checked only by `swift test`.

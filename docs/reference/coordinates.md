@@ -167,12 +167,10 @@ match:
 | DanceAround | 1.90–2.70 m, ±0.80 m | 2.3 m | 0.4 m | 1 |
 | DANZ BASE | 2.10–3.00 m, ±0.70 m | 2.55 m (two players ±0.50 m) | 0.45 m | 1 or 2 |
 
-The app does not have the DANZ BASE case yet (2026-12-24): it uses Dance Evolution's row for it.
-
 The app follows the connected receiver (`L2KSession` sets `L2KPipeline.game`) and keeps the last
-receiver's game while none is connected; `-l2kGame 1` starts it on DanceAround. If `phone_x` /
-`phone_z` in windows/vp4u's `l2k.ini` move the phone, DanceAround's box moves with them and the app
-does not know: the fit then keeps to the wrong box.
+receiver's game while none is connected; `-l2kGame 1` starts it on DanceAround, `-l2kGame 2` on
+DANZ BASE. If `phone_x` / `phone_z` in windows/vp4u's `l2k.ini` move the phone, DanceAround's box
+moves with them and the app does not know: the fit then keeps to the wrong box.
 
 Quality bits: a joint beyond 97 % of the half field of view sets the matching clipped-edge bit.
 Which side the SDK calls "left" and "right" is taken to be the image's left and right — not yet

@@ -95,7 +95,7 @@ final class SensorModel: ObservableObject {
             }
         }
     }
-    /// The connected receiver's game, else the last one, else Dance Evolution (-l2kGame 1: DanceAround).
+    /// The connected receiver's game, else the last one, else Dance Evolution (-l2kGame 1: DanceAround, 2: DANZ BASE).
     @Published private(set) var game: L2KGame
     var sourceFrameRate: Double { session.source?.maxFrameRate ?? L2K.defaultRate }
     @Published var receivers: [L2KDiscovery.Receiver] = []

@@ -110,7 +110,9 @@ struct ContentView: View {
             Toggle("Fit me into the game's play area", isOn: $model.fitPlayArea).disabled(model.normalize)
             Text(model.fitPlayArea
                  ? "If you stand nearer than \(metres(game.playAreaNear)), farther than \(metres(game.playAreaFar)) or more than \(metres(game.playAreaHalfWidth)) to one side, the game is told you are just inside those limits. Your pose is not changed."
-                 : "You are reported where you really stand. \(game.name) ignores a player outside \(span(game)) from the sensor or more than \(metres(game.playAreaHalfWidth)) to one side.")
+                 : "You are reported where you really stand. " + (game == .danzBase
+                    ? "\(game.name) ignores a player farther than \(metres(game.playAreaFar)) or more than \(metres(game.playAreaHalfWidth)) to one side, and asks one nearer than \(metres(game.playAreaNear)) to step back."
+                    : "\(game.name) ignores a player outside \(span(game)) from the sensor or more than \(metres(game.playAreaHalfWidth)) to one side."))
                 .font(.footnote).foregroundStyle(.secondary)
             Toggle("Keep the same player", isOn: $model.keepPlayer)
             Text(model.keepPlayer
@@ -132,7 +134,7 @@ struct ContentView: View {
         guard model.normalize else { return "Off: you are reported where you really stand, as seen from this device." }
         let distance = metres(game.standingDistance)
         if game.takesTwoPlayers, model.normalizePlayers == 2 {
-            return "The game is told two players stand 0.61 m either side of the middle of its play area, \(distance) from a level sensor, each on the side they really stand on. Steps and leans are sent as they are; where you stand in the room is not."
+            return "The game is told two players stand \(metres(game.standingSpacing)) either side of the middle of its play area, \(distance) from a level sensor, each on the side they really stand on. Steps and leans are sent as they are; where you stand in the room is not."
         }
         return "The game is told you stand in the middle of its play area, \(distance) from a level sensor, wherever you really are and however the device is tilted. Steps and leans are sent as they are; where you stand in the room is not. Other people in view are not sent."
             + (game.takesTwoPlayers ? "" : " \(game.name) takes one player.")
@@ -183,6 +185,9 @@ struct ContentView: View {
             }
             if game == .danceAround {
                 Text("For DanceAround: the device centred in front of where you dance, the camera towards you, in landscape, about 1 m up. Stand about 2.3 m away (1.8–2.8 m), within 0.9 m of the middle.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            } else if game == .danzBase {
+                Text("For DANZ BASE: stand 2.1–3.0 m away, within 0.7 m of the middle. Nearer than 2 m the game asks you to step back. With two players, 1P is on the left as you face the screen.")
                     .font(.footnote).foregroundStyle(.secondary)
             }
             if !model.receivers.isEmpty {
@@ -291,6 +296,10 @@ private struct LiveReadings: View {
                 if normalize {
                     Text(String(format: "Reported to the game at %.2f m.", body.position.z))
                         .font(.footnote).foregroundStyle(.secondary)
+                } else if game == .danzBase, real < game.playAreaNear {
+                    Text("\(game.name) asks a player nearer than \(metres(game.playAreaNear)) to step back."
+                         + (fitPlayArea ? " You are reported to it at \(String(format: "%.2f m", body.position.z))." : ""))
+                        .font(.footnote).foregroundStyle(fitPlayArea ? Color.secondary : Color.orange)
                 } else if real < game.playAreaNear || real > game.playAreaFar {
                     Text(fitPlayArea
                          ? "\(game.name) only takes a player \(span(game)) away. You are reported to it at \(String(format: "%.2f m", body.position.z))."

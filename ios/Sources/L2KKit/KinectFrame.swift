@@ -46,12 +46,19 @@ public enum L2K {
 public enum L2KGame: Int32, CaseIterable {
     case danceEvolution = 0 // L2K_GAME_DANCE_EVOLUTION
     case danceAround = 1    // L2K_GAME_DANCEAROUND
+    case danzBase = 2       // L2K_GAME_DANZ_BASE
 
     public init(consumerKind: UInt8) {
         self = L2KGame(rawValue: l2k_game_of_consumer(consumerKind)) ?? .danceEvolution
     }
 
-    public var name: String { self == .danceAround ? "DanceAround" : "Dance Evolution" }
+    public var name: String {
+        switch self {
+        case .danceEvolution: return "Dance Evolution"
+        case .danceAround: return "DanceAround"
+        case .danzBase: return "DANZ BASE"
+        }
+    }
 
     func apply(to params: inout l2k_map_params) { l2k_map_params_set_game(&params, rawValue) }
 
@@ -68,7 +75,9 @@ public enum L2KGame: Int32, CaseIterable {
     public var playAreaHalfWidth: Float { params.area_half_width + 0.10 }
     /// Where "Best position" puts a single player, metres from the sensor.
     public var standingDistance: Float { params.norm_distance }
-    public var takesTwoPlayers: Bool { self == .danceEvolution }
+    /// Where "Best position" puts each of two players, metres either side of the middle.
+    public var standingSpacing: Float { params.norm_spacing }
+    public var takesTwoPlayers: Bool { self != .danceAround }
 }
 
 public extension l2k_body_frame {

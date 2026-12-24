@@ -109,7 +109,7 @@ changed in the app is stored under the same name.
 | `-l2kHost <address>`, `-l2kPort <port>`, `-l2kAutoConnect 1` | the receiver, and connect at start |
 | `-l2kPlayers <n>` | players of the test figure |
 | `-l2kPreview depth` | start on the depth preview |
-| `-l2kGame 1` | assume DanceAround until a receiver says otherwise |
+| `-l2kGame 1\|2` | assume DanceAround (1) or DANZ BASE (2) until a receiver says otherwise |
 | `-l2kUpperBody 1`, `-l2kKeepPlayer 0`, `-l2kSendColor 0`, `-l2kFitArea 0`, `-l2kNormalize 1`, `-l2kNormalizePlayers 2` | the switches of the Sensor and Receiver cards |
 | `-l2kFastCamera 0\|1` | the faster camera off / on |
 | `-l2kImagesFollow 0` | the game's images are always the middle of the camera picture |

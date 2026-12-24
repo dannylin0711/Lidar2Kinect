@@ -4,6 +4,30 @@ Newest first. Each side adds its own entries; the Windows side also keeps `docs/
 Until 2026-12-21 this file was `docs/04-status.md`; older entries name the old paths in places
 (rewritten where they were plain file references).
 
+## 2026-12-25 — the app knows DANZ BASE (Apple side)
+
+Branch `ios-danz-base`, from `windows-openni` (dea1924).
+
+- **`L2KGame.danzBase`** (raw value 2, from consumer kind 6). It has the name "DANZ BASE" and takes
+  one or two players. Its play area and standing points come from `l2k_map_params_set_game`, and
+  `standingSpacing` is new, so the two-player text no longer has 0.61 m written into it.
+  `-l2kGame 2` starts the app on DANZ BASE.
+- **Texts:** the Receiver card says where to stand: 2.1–3.0 m, within 0.7 m, and 1P on the left. The
+  fit switch and the Distance line say that DANZ BASE asks a player nearer than 2 m to step back,
+  instead of saying it ignores them.
+- **Tests:** `testGameChoosesThePlayArea` covers DANZ BASE's numbers, the fit (1.7 m, 1.0 m to the
+  left → 2.10 m, −0.70 m) and two players under "Best position" (2.55 m, ±0.5 m, each on their own
+  side). The DanceAround session test is now a helper used by two tests. The new
+  `testDanzBaseReceiverGetsSkeletonsAtSixty` sets up a receiver that announces kind 6 and asks for
+  skeleton, depth and colour at 60. It gets 60 skeletons, 30 depth and 30 colour images a second and
+  no BODY, and two test figures swaying to 0.85 m are kept within ±0.70 m.
+- **Verified (Mac):** `make -C shared test` 1475 checks, 0 failed, on `windows-openni` before any
+  change and again after. `shared/` builds and passes with clang, ASan and UBSan, and needed no change.
+  `swift test` went from 26 tests (2 skipped, 0 failures) to 27 tests (2 skipped, 0 failures). The iOS
+  build succeeds (`xcodebuild`, generic iOS, unsigned).
+- **Not verified:** the app against `windows/openni`, on a device, or in the game. Nothing has been
+  played.
+
 ## 2026-12-24 — DANZ BASE: OpenNI.dll in place of the Xtion Pro Live (Windows side)
 
 - **New: `windows/openni`**, a 32-bit `OpenNI.dll` for DANZ BASE (M-154FA). It exports the 398

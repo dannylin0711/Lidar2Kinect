@@ -1007,15 +1007,27 @@ final class L2KKitTests: XCTestCase {
         listener.cancel()
     }
 
-    /// Like windows/vp4u: 60 skeletons and 60 bodies a second, depth at 30, DanceAround's play area.
-    func testDanceAroundReceiverGetsBodiesAtSixty() throws {
-        let listener = try NWListener(using: .udp, on: .any)
-        let queue = DispatchQueue(label: "test.receiver.vp4u")
-        var skeletons: [UInt32: Double] = [:], bodies: [UInt32: Double] = [:], depths: [Double] = []
+    /// What a receiver asking for 60 frames a second got: per second, from half a second after the first skeleton
+    /// (the rate changes at the first CONFIG).
+    private struct SixtyRun {
+        var skeletons = 0, bodies = 0, depths = 0, colours = 0
+        var bodyFramesWithoutSkeleton = 0
+        var lastSkeleton = l2k_skeleton_frame()
         var lastBody = l2k_body_frame()
+        var game = L2KGame.danceEvolution
+    }
+
+    /// A session with the test figure, streaming to a receiver that announces `consumerKind` and asks for `streams` at 60.
+    private func receiveAtSixty(consumerKind: Int, streams: UInt32, players: Int = 1, fitPlayArea: Bool = false) throws -> SixtyRun {
+        let listener = try NWListener(using: .udp, on: .any)
+        let queue = DispatchQueue(label: "test.receiver.sixty")
+        var skeletons: [UInt32: Double] = [:], bodies: [UInt32: Double] = [:], depths: [Double] = [], colours: [Double] = []
+        var run = SixtyRun()
         var storage = [UInt8](repeating: 0, count: 320 * 240 * 3)
-        var assembler = l2k_assembler()
+        var colorStorage = [UInt8](repeating: 0, count: 1_228_800)
+        var assembler = l2k_assembler(), colorAssembler = l2k_assembler()
         storage.withUnsafeMutableBufferPointer { l2k_assembler_init(&assembler, $0.baseAddress, $0.count) }
+        colorStorage.withUnsafeMutableBufferPointer { l2k_assembler_init(&colorAssembler, $0.baseAddress, $0.count) }
         var receiverSeq: UInt32 = 0
         var first: Double?
         var finished = false
@@ -1034,10 +1046,10 @@ final class L2KKitTests: XCTestCase {
                     XCTAssertNotEqual(hello.caps & L2K.streamBody, 0)
                     var config = l2k_config()
                     config.echo_sender_time_us = hello.sender_time_us
-                    config.streams = L2K.streamSkeleton | L2K.streamBody | L2K.streamDepth
-                    config.consumer_kind = UInt8(L2K_CONSUMER_VP4U)
+                    config.streams = streams
+                    config.consumer_kind = UInt8(consumerKind)
                     config.rate = 60
-                    l2kSetName(&config.name, "vp4u test")
+                    l2kSetName(&config.name, "sixty test")
                     var packet = [UInt8](repeating: 0, count: 128)
                     receiverSeq += 1
                     let n = l2k_encode_config(&packet, 128, 77, receiverSeq, &config)
@@ -1047,17 +1059,22 @@ final class L2KKitTests: XCTestCase {
                     XCTAssertEqual(l2k_decode_skeleton(bytes, raw.count, &frame), 0)
                     if first == nil { first = now }
                     skeletons[frame.frame_number] = now
+                    run.lastSkeleton = frame
                 case Int32(L2K_PKT_BODY):
+                    guard streams & L2K.streamBody != 0 else { return XCTFail("bodies were not asked for") }
                     var frame = l2k_body_frame()
                     XCTAssertEqual(l2k_decode_body(bytes, raw.count, &frame), 0)
                     bodies[frame.frame_number] = now
-                    lastBody = frame
+                    run.lastBody = frame
                 case Int32(L2K_PKT_DEPTH):
                     var chunk = l2k_chunk()
                     XCTAssertEqual(l2k_decode_chunk(bytes, raw.count, &chunk), 0)
                     if l2k_assembler_push(&assembler, &chunk) == 1 { depths.append(now) }
                 case Int32(L2K_PKT_COLOR):
-                    XCTFail("colour was not asked for")
+                    guard streams & L2K.streamColor != 0 else { return XCTFail("colour was not asked for") }
+                    var chunk = l2k_chunk()
+                    XCTAssertEqual(l2k_decode_chunk(bytes, raw.count, &chunk), 0)
+                    if l2k_assembler_push(&colorAssembler, &chunk) == 1 { colours.append(now) }
                 default:
                     break
                 }
@@ -1085,16 +1102,17 @@ final class L2KKitTests: XCTestCase {
 
         let session = L2KSession()
         session.deviceName = "unit test"
+        session.pipeline.fitPlayArea = fitPlayArea
         let streaming = expectation(description: "streaming")
         streaming.assertForOverFulfill = false
         session.sender.onStatus = { status in
             if status.state == .streaming {
-                XCTAssertEqual(status.consumerKind, UInt8(L2K_CONSUMER_VP4U))
+                XCTAssertEqual(status.consumerKind, UInt8(consumerKind))
                 XCTAssertEqual(status.rate, 60)
                 streaming.fulfill()
             }
         }
-        try session.start(SyntheticSource(players: 1))
+        try session.start(SyntheticSource(players: players))
         session.sender.connect(host: "127.0.0.1", port: port)
         wait(for: [streaming, done], timeout: 15)
         session.sender.disconnect()
@@ -1102,28 +1120,59 @@ final class L2KKitTests: XCTestCase {
         listener.cancel()
 
         queue.sync {
-            // the last second of what arrived, leaving out the first half second (the rate changes at the first CONFIG)
             let from = (first ?? 0) + 0.5, to = from + 1
-            let skeletonRate = skeletons.values.filter { $0 >= from && $0 < to }.count
-            let bodyRate = bodies.values.filter { $0 >= from && $0 < to }.count
-            let depthRate = depths.filter { $0 >= from && $0 < to }.count
-            print("L2K-VP4U skeletons \(skeletonRate)/s, bodies \(bodyRate)/s, depth images \(depthRate)/s")
-            XCTAssertGreaterThanOrEqual(skeletonRate, 50)
-            XCTAssertGreaterThanOrEqual(bodyRate, 50)
-            XCTAssertLessThanOrEqual(depthRate, 31)
-            XCTAssertGreaterThanOrEqual(depthRate, 20)
-            // every body frame is a skeleton frame's
-            XCTAssertTrue(Set(bodies.keys).isSubset(of: Set(skeletons.keys).union(bodies.keys.filter { $0 > (skeletons.keys.max() ?? 0) })))
-            let tracked = lastBody.trackedBodies
-            XCTAssertEqual(tracked.count, 1)
-            if let body = tracked.first?.body {
-                let states = body.jointStates
-                XCTAssertEqual(states[Int(L2K_BODY_NOSE)], UInt8(L2K_JOINT_TRACKED)) // the figure's own face
-                XCTAssertEqual(states[Int(L2K_BODY_NECK)], UInt8(L2K_JOINT_INFERRED)) // always placed
-                XCTAssertFalse(states.contains(UInt8(L2K_JOINT_NOT_TRACKED)))
-            }
+            run.skeletons = skeletons.values.filter { $0 >= from && $0 < to }.count
+            run.bodies = bodies.values.filter { $0 >= from && $0 < to }.count
+            run.depths = depths.filter { $0 >= from && $0 < to }.count
+            run.colours = colours.filter { $0 >= from && $0 < to }.count
+            // a body frame is a skeleton frame's (one sent after the last skeleton that arrived does not count)
+            let lastSkeleton = skeletons.keys.max() ?? 0
+            run.bodyFramesWithoutSkeleton = bodies.keys.filter { $0 <= lastSkeleton && skeletons[$0] == nil }.count
         }
-        XCTAssertEqual(session.pipeline.game, .danceAround)
+        run.game = session.pipeline.game
+        return run
+    }
+
+    /// Like windows/vp4u: 60 skeletons and 60 bodies a second, depth at 30, DanceAround's play area.
+    func testDanceAroundReceiverGetsBodiesAtSixty() throws {
+        let run = try receiveAtSixty(consumerKind: L2K_CONSUMER_VP4U, streams: L2K.streamSkeleton | L2K.streamBody | L2K.streamDepth)
+        print("L2K-VP4U skeletons \(run.skeletons)/s, bodies \(run.bodies)/s, depth images \(run.depths)/s")
+        XCTAssertGreaterThanOrEqual(run.skeletons, 50)
+        XCTAssertGreaterThanOrEqual(run.bodies, 50)
+        XCTAssertLessThanOrEqual(run.depths, 31)
+        XCTAssertGreaterThanOrEqual(run.depths, 20)
+        XCTAssertEqual(run.bodyFramesWithoutSkeleton, 0)
+        let tracked = run.lastBody.trackedBodies
+        XCTAssertEqual(tracked.count, 1)
+        if let body = tracked.first?.body {
+            let states = body.jointStates
+            XCTAssertEqual(states[Int(L2K_BODY_NOSE)], UInt8(L2K_JOINT_TRACKED)) // the figure's own face
+            XCTAssertEqual(states[Int(L2K_BODY_NECK)], UInt8(L2K_JOINT_INFERRED)) // always placed
+            XCTAssertFalse(states.contains(UInt8(L2K_JOINT_NOT_TRACKED)))
+        }
+        XCTAssertEqual(run.game, .danceAround)
+    }
+
+    /// Like windows/openni: 60 skeletons a second, depth and colour at 30, no bodies; two players kept in DANZ BASE's area.
+    func testDanzBaseReceiverGetsSkeletonsAtSixty() throws {
+        let run = try receiveAtSixty(consumerKind: L2K_CONSUMER_OPENNI, streams: L2K.streamSkeleton | L2K.streamDepth | L2K.streamColor,
+                                     players: 2, fitPlayArea: true)
+        print("L2K-OPENNI skeletons \(run.skeletons)/s, depth images \(run.depths)/s, colour images \(run.colours)/s")
+        XCTAssertGreaterThanOrEqual(run.skeletons, 50)
+        XCTAssertEqual(run.bodies, 0)
+        XCTAssertLessThanOrEqual(run.depths, 31)
+        XCTAssertGreaterThanOrEqual(run.depths, 20)
+        XCTAssertLessThanOrEqual(run.colours, 31)
+        XCTAssertGreaterThanOrEqual(run.colours, 20)
+        XCTAssertEqual(run.game, .danzBase)
+        // the figures sway out to 0.85 m either side; the fit keeps them within 2.10-3.00 m and 0.70 m
+        let tracked = run.lastSkeleton.trackedSkeletons
+        XCTAssertEqual(tracked.count, 2)
+        for player in tracked {
+            XCTAssertLessThanOrEqual(abs(player.skeleton.position.x), 0.70 + 1e-4)
+            XCTAssertGreaterThanOrEqual(player.skeleton.position.z, 2.10 - 1e-4)
+            XCTAssertLessThanOrEqual(player.skeleton.position.z, 3.00 + 1e-4)
+        }
     }
 
     func testFrameRateAskedFor() {
@@ -1166,6 +1215,22 @@ final class L2KKitTests: XCTestCase {
         XCTAssertEqual(L2KGame.danceEvolution.playAreaHalfWidth, L2KPipeline.playAreaHalfWidth, accuracy: 1e-6)
         XCTAssertEqual(L2KGame(consumerKind: UInt8(L2K_CONSUMER_VP4U)), .danceAround)
         XCTAssertEqual(L2KGame(consumerKind: UInt8(L2K_CONSUMER_UNKNOWN)), .danceEvolution)
+        XCTAssertEqual(L2KGame(consumerKind: UInt8(L2K_CONSUMER_OPENNI)), .danzBase)
+        XCTAssertEqual(L2KGame(rawValue: 2), .danzBase) // -l2kGame 2
+
+        // DANZ BASE (danz-base.md §4): the game reads 2.0-3.1 m, ±0.8 m; the fit keeps 10 cm inside
+        XCTAssertEqual(L2KGame.danzBase.name, "DANZ BASE")
+        XCTAssertTrue(L2KGame.danzBase.takesTwoPlayers)
+        XCTAssertEqual(L2KGame.danzBase.playAreaNear, 2.0, accuracy: 1e-6)
+        XCTAssertEqual(L2KGame.danzBase.playAreaFar, 3.1, accuracy: 1e-6)
+        XCTAssertEqual(L2KGame.danzBase.playAreaHalfWidth, 0.8, accuracy: 1e-6)
+        XCTAssertEqual(L2KGame.danzBase.standingDistance, 2.55, accuracy: 1e-6)
+        XCTAssertEqual(L2KGame.danzBase.standingSpacing, 0.5, accuracy: 1e-6)
+        XCTAssertEqual(L2KGame.danceEvolution.standingSpacing, 0.61, accuracy: 1e-6)
+        pipeline.game = .danzBase
+        sent = pipeline.skeletonFrame(frame([body(at: 1.7, x: -1.0)], t: 1.066), kind: 0).skeleton.trackedSkeletons[0].skeleton
+        XCTAssertEqual(sent.position.z, 2.10, accuracy: 1e-4)
+        XCTAssertEqual(sent.position.x, -0.70, accuracy: 1e-4)
 
         // "Best position" with two players asked for: Dance Evolution gets both at 2.5 m, DanceAround one at 2.3 m
         let two = [body(at: 2.6, x: -0.6, player: 0, players: 2), body(at: 2.6, x: 0.6, player: 1, players: 2)]
@@ -1183,6 +1248,15 @@ final class L2KKitTests: XCTestCase {
         // the body stream follows: same slot, same place
         XCTAssertEqual(result.body.trackedBodies.map(\.slot), result.skeleton.trackedSkeletons.map(\.slot))
         XCTAssertEqual(result.body.trackedBodies[0].body.position.z, 2.3, accuracy: 1e-3)
+        // DANZ BASE takes both, at 2.55 m and 0.5 m either side, each on their own side (1P, left, at x < 0)
+        normalising.game = .danzBase
+        result = normalising.skeletonFrame(frame(two, t: 2.066), kind: 0)
+        let placed = result.skeleton.trackedSkeletons.map(\.skeleton.position).sorted { $0.x < $1.x }
+        XCTAssertEqual(placed.count, 2)
+        for (p, x) in zip(placed, [Float(-0.5), 0.5]) {
+            XCTAssertEqual(p.z, 2.55, accuracy: 1e-3)
+            XCTAssertEqual(p.x, x, accuracy: 1e-3)
+        }
     }
 
     func testFaceAroundTheHead() {

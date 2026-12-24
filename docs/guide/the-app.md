@@ -34,13 +34,14 @@ Pick it under **Sensor → Camera**. Only the cameras this device has are listed
 | **Test figure** | trying the connection without dancing | A generated dancer; no camera. The only choice in the simulator. |
 
 Dance Evolution has been played with the app. DanceAround has run with the PC side's test sender,
-not yet with the app.
+not yet with the app. DANZ BASE: the game's sensor process has tracked the test sender; the game
+has not been played, and not with the app.
 
 **Faster camera (60 frames a second)** — shown for the ultra-wide and front cameras. At 60 frames a
 second each picture reaches the game sooner (about 20 ms less on an iPad Pro). On some cameras the
 fast format shows less of the room; the text under the switch says which. The app turns it on by
-itself where it costs nothing; once you set it, your choice is kept. DanceAround asks for 60 frames
-a second: with the camera at 30 it gets 30, and the app says so in orange.
+itself where it costs nothing; once you set it, your choice is kept. DanceAround and DANZ BASE ask for
+60 frames a second: with the camera at 30 they get 30, and the app says so in orange.
 
 ## Where to put the device
 
@@ -53,6 +54,9 @@ be level.
 - **DanceAround:** the device centred in front of where you dance, camera towards you, about 1 m up.
   Stand about 2.3 m away (1.8–2.8 m), within 0.9 m of the middle. The Receiver card repeats this
   when the game is DanceAround.
+- **DANZ BASE:** stand 2.1–3.0 m from the device, within 0.7 m of the middle. Nearer than 2 m the
+  game asks you to step back. With two players, 1P is the one on the left as you face the screen.
+  The Receiver card repeats this when the game is DANZ BASE.
 
 Light matters: the app keeps exposures short (1/120 s) so that fast hands are not blurred, and in a
 dim room the picture gets noisy.
@@ -67,13 +71,15 @@ the app follow it. The last game is kept while no PC is connected.
 - **Upper body only** — for a camera that sees you from the waist up. Your arms and head are
   tracked; the legs are filled in standing still, so foot and step notes will miss.
 - **Best position for *the game*** — the game is told you stand in the middle of its play area
-  (2.5 m for Dance Evolution, 2.3 m for DanceAround), in front of a level sensor, wherever you really
-  are and however the device is tilted. Steps and leans are still sent; only your place in the room
-  is not. For Dance Evolution you can choose 1 or 2 players (two players are put 0.61 m either side of
-  the middle, each on the side they really stand on). DanceAround takes one player. Off by default.
+  (2.5 m for Dance Evolution, 2.3 m for DanceAround, 2.55 m for DANZ BASE), in front of a level
+  sensor, wherever you really are and however the device is tilted. Steps and leans are still sent;
+  only your place in the room is not. For Dance Evolution and DANZ BASE you can choose 1 or 2 players
+  (two players are put either side of the middle, 0.61 m for Dance Evolution and 0.5 m for DANZ BASE,
+  each on the side they really stand on). DanceAround takes one player. Off by default.
 - **Fit me into the game's play area** — on by default; greyed out while "Best position" is on. If
   you stand outside the game's area, the game is told you stand just inside it. Your pose is not
-  changed. Off: you are reported where you really stand, and the game ignores you outside its area.
+  changed. Off: you are reported where you really stand, and the game ignores you outside its area
+  (DANZ BASE asks you to step back instead when you stand nearer than 2 m).
 - **Keep the same player** — on by default. A player who is lost and comes back is the same player
   to the game, and a gap of up to half a second is not shown to the game at all. Off: someone lost
   for more than half a second comes back as a new player, as with a real Kinect.
@@ -115,7 +121,8 @@ Under the Sensor card's switches:
 - **Height above floor** — the device's height, estimated from your feet; "not known yet" until it
   has seen them.
 - **Distance** — how far you stand from the device. A line below says where the game is told you
-  are, or warns in orange when the game will not take you there.
+  are, or warns in orange when the game will not take you there (or, for DANZ BASE nearer than 2 m,
+  will ask you to step back).
 
 ## Live diagnostics
 

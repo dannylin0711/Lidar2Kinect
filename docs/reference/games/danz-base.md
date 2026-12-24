@@ -179,8 +179,8 @@ filtered, and more would only add delay.
 - 25 updates a second of 0.02–0.03 ms, worst 1.7 ms (the limit is 16);
 - when the sender stops, both players are lost; when it comes back, the player is tracked again.
 
-Not run: `DanzBase.exe`, a song, and the app. The app does not know DANZ BASE's play area yet
-(until then it uses Dance Evolution's, which is slightly larger).
+Not run: `DanzBase.exe`, a song, and the app with this DLL. The app has had DANZ BASE's play area
+and standing points since 2026-12-25 (checked by the Mac's tests only).
 
 ## 7. Open
 
